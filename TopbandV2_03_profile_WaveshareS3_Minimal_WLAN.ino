@@ -174,6 +174,7 @@ void mqttReconnect();
   bool sd_ok = false; bool sd_error_flag = false;
   int g_theme_id = 0; String g_ntp_server = "pool.ntp.org"; int g_timezone_offset = 1;
   int32_t powerHistory[HISTORY_LEN]; int historyIdx = 0;
+  int historyCount = 0;
   struct DailyEnergy {
     int32_t day;
     float in[7];
@@ -1553,8 +1554,10 @@ void loadHistory() {
   const size_t storedLen = histStore.getBytesLength("hdat");
   const size_t legacyLen = HISTORY_LEN * sizeof(int16_t);
   const int storedIdx = histStore.getInt("hidx", -1);
+  const int storedCount = histStore.getInt("hcount", HISTORY_LEN);
   bool graphLoaded = false;
   if (storedIdx >= 0 && storedIdx < HISTORY_LEN &&
+      storedCount >= 0 && (storedCount == HISTORY_LEN || storedCount == storedIdx) &&
       (storedLen == sizeof(powerHistory) || storedLen == legacyLen)) {
     graphLoaded = histStore.getBytes("hdat", powerHistory, storedLen) == storedLen;
     if (graphLoaded && storedLen == legacyLen) {
@@ -1568,6 +1571,7 @@ void loadHistory() {
     }
   }
   historyIdx = graphLoaded ? storedIdx : 0;
+  historyCount = graphLoaded ? storedCount : 0;
   if (!graphLoaded) {
     for (int i = 0; i < HISTORY_LEN; i++) powerHistory[i] = 0;
   }
@@ -1576,7 +1580,11 @@ void loadHistory() {
 void saveHistory(bool includeGraph) {
   histStore.begin("h", false);
   histStore.putBytes("daily", &daily_energy, sizeof(daily_energy));
-  if(includeGraph) { histStore.putInt("hidx", historyIdx); histStore.putBytes("hdat", powerHistory, sizeof(powerHistory)); }
+  if(includeGraph) {
+    histStore.putInt("hidx", historyIdx);
+    histStore.putInt("hcount", historyCount);
+    histStore.putBytes("hdat", powerHistory, sizeof(powerHistory));
+  }
   histStore.end(); addToLog("Stats Saved", false);
 }
 static int localDayNumber(const struct tm &t) {
@@ -1628,7 +1636,7 @@ void calculateEnergy() {
   energy_clock_valid = true;
   if (day != previous_day) saveHistory(false);
 }
-void updateHistory() { powerHistory[historyIdx] = (int32_t)victronData.totalPower; historyIdx++; if (historyIdx >= HISTORY_LEN) historyIdx = 0; }
+void updateHistory() { powerHistory[historyIdx] = (int32_t)victronData.totalPower; historyIdx++; if (historyIdx >= HISTORY_LEN) historyIdx = 0; if (historyCount < HISTORY_LEN) historyCount++; }
 void initSD() {
   if (!g_sd_enable || !HAS_SD_CARD) return;
   SPI.begin(SD_SCLK, SD_MISO, SD_MOSI, SD_CS);
@@ -2251,8 +2259,12 @@ void handleData() {
   else j += "\"can_status\": \"" + jsonEscape(debug_can_status) + "\", \"can_error\": " + String(can_error_flag ? "true" : "false") + ", ";
   if(!HAS_SD_CARD) { j += "\"sd_ok\": false, \"sd_err\": false, "; } else { j += "\"sd_ok\": " + String(sd_ok ? "true" : "false") + ", \"sd_err\": " + String(sd_error_flag ? "true" : "false") + ", "; }
   j += "\"safe_lock\": " + String(((alarm_flags & 0x02) || (alarm_flags & 0x10) || (alarm_flags & 0x40) || (alarm_flags & 0x80)) ? "true" : "false") + ", ";
-  j += "\"history\": ["; int startIdx = historyIdx; 
-  for (int i = 0; i < HISTORY_LEN; i++) { int idx = (startIdx + i) % HISTORY_LEN; if (i > 0) j += ","; j += String(powerHistory[idx]); }
+  j += "\"history\": [";
+  for (int i = 0; i < HISTORY_LEN; i++) {
+    if (i > 0) j += ",";
+    if (i < HISTORY_LEN - historyCount) j += "null";
+    else j += String(powerHistory[(historyIdx + i) % HISTORY_LEN]);
+  }
   const float today_in = daily_energy.in[0] + daily_energy.pending_in;
   const float today_out = daily_energy.out[0] + daily_energy.pending_out;
   j += "], "; j += "\"days_in\": ["; for(int i=0; i<7; i++) { if(i>0) j+=","; j+=String(i == 0 ? today_in : daily_energy.in[i],2); } j += "], ";
@@ -2543,7 +2555,20 @@ async function haDiscoveryClear(){
 }
 let dragSrc=null;function dragStart(e){dragSrc=this;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/html',this.innerHTML);this.style.opacity='0.4'}function dragOver(e){if(e.preventDefault){e.preventDefault()}e.dataTransfer.dropEffect='move';return false}function dragDrop(e){if(dragSrc!=this){let srcHTML=dragSrc.innerHTML;let tgtHTML=this.innerHTML;dragSrc.innerHTML=tgtHTML;this.innerHTML=srcHTML;}return false}function dragEnd(e){this.style.opacity='1'}function enableDrag(){let items=document.querySelectorAll('.draggable');items.forEach(item=>{item.setAttribute('draggable',true);item.addEventListener('dragstart',dragStart);item.addEventListener('dragover',dragOver);item.addEventListener('drop',dragDrop);item.addEventListener('dragend',dragEnd)})}
 function toggleEdit(){editMode=!editMode;let btn=document.getElementById('editBtn');btn.style.background=editMode?'#ef4444':'rgba(255,255,255,0.1)';document.body.classList.toggle('edit-active')}
-function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.clientWidth;c.height=220;const w=c.width,h=c.height,pad=40,bPad=30,tPad=30;ctx.clearRect(0,0,w,h);let min=9999,max=-9999;let allZero=true;for(let i=0;i<d.length;i++){if(d[i]<min)min=d[i];if(d[i]>max)max=d[i];if(d[i]!=0)allZero=false}if(allZero){min=-100;max=100}else{let range=max-min;if(range<10)range=10;min-=range*0.1;max+=range*0.1}let r=max-min;const drawH=h-bPad-tPad;const getY=(v)=>tPad+drawH-((v-min)/r*drawH);const y0=getY(0);ctx.textAlign="right";ctx.textBaseline="middle";ctx.fillStyle="#aaa";ctx.font='10px sans-serif';const steps=4;for(let i=0;i<=steps;i++){let val=min+(r*(i/steps));let y=getY(val);ctx.beginPath();ctx.strokeStyle="rgba(255,255,255,0.05)";ctx.moveTo(pad,y);ctx.lineTo(w,y);ctx.stroke();ctx.fillText(Math.round(val),pad-5,y)}let fillGrd=ctx.createLinearGradient(0,0,0,h-bPad);let zeroRatio=(max-0)/r;if(zeroRatio<0)zeroRatio=0;if(zeroRatio>1)zeroRatio=1;fillGrd.addColorStop(0,'rgba(16, 185, 129, 0.4)');fillGrd.addColorStop(zeroRatio,'rgba(16, 185, 129, 0.1)');fillGrd.addColorStop(zeroRatio,'rgba(245, 158, 11, 0.1)');fillGrd.addColorStop(1,'rgba(245, 158, 11, 0.4)');let strokeGrd=ctx.createLinearGradient(0,0,0,h-bPad);strokeGrd.addColorStop(0,'#10b981');strokeGrd.addColorStop(zeroRatio,'#10b981');strokeGrd.addColorStop(zeroRatio,'#f59e0b');strokeGrd.addColorStop(1,'#f59e0b');ctx.beginPath();ctx.strokeStyle='#666';ctx.lineWidth=1;ctx.setLineDash([5,5]);ctx.moveTo(pad,y0);ctx.lineTo(w,y0);ctx.stroke();ctx.setLineDash([]);const stepX=(w-pad)/(d.length-1);ctx.beginPath();ctx.moveTo(pad,y0);d.forEach((v,i)=>{ctx.lineTo(pad+(i*stepX),getY(v))});ctx.lineTo(w,y0);ctx.fillStyle=fillGrd;ctx.fill();ctx.beginPath();d.forEach((v,i)=>{let x=pad+(i*stepX);let y=getY(v);if(i==0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.lineWidth=2;ctx.strokeStyle=strokeGrd;ctx.shadowBlur=10;ctx.shadowColor="rgba(255,255,255,0.2)";ctx.stroke();ctx.shadowBlur=0;
+function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.clientWidth;c.height=220;const w=c.width,h=c.height,pad=40,bPad=30,tPad=30;ctx.clearRect(0,0,w,h);
+    const firstSample=d.findIndex(v=>v!==null);
+    if(firstSample<0)return;
+    const samples=d.slice(firstSample);
+    let min=9999,max=-9999;let allZero=true;for(let i=0;i<samples.length;i++){if(samples[i]<min)min=samples[i];if(samples[i]>max)max=samples[i];if(samples[i]!=0)allZero=false}if(allZero){min=-100;max=100}else{let range=max-min;if(range<10)range=10;min-=range*0.1;max+=range*0.1}let r=max-min;const drawH=h-bPad-tPad;const getY=(v)=>tPad+drawH-((v-min)/r*drawH);const y0=getY(0);ctx.textAlign="right";ctx.textBaseline="middle";ctx.fillStyle="#aaa";ctx.font='10px sans-serif';const steps=4;for(let i=0;i<=steps;i++){let val=min+(r*(i/steps));let y=getY(val);ctx.beginPath();ctx.strokeStyle="rgba(255,255,255,0.05)";ctx.moveTo(pad,y);ctx.lineTo(w,y);ctx.stroke();ctx.fillText(Math.round(val),pad-5,y)}let fillGrd=ctx.createLinearGradient(0,0,0,h-bPad);let zeroRatio=(max-0)/r;if(zeroRatio<0)zeroRatio=0;if(zeroRatio>1)zeroRatio=1;fillGrd.addColorStop(0,'rgba(16, 185, 129, 0.4)');fillGrd.addColorStop(zeroRatio,'rgba(16, 185, 129, 0.1)');fillGrd.addColorStop(zeroRatio,'rgba(245, 158, 11, 0.1)');fillGrd.addColorStop(1,'rgba(245, 158, 11, 0.4)');let strokeGrd=ctx.createLinearGradient(0,0,0,h-bPad);strokeGrd.addColorStop(0,'#10b981');strokeGrd.addColorStop(zeroRatio,'#10b981');strokeGrd.addColorStop(zeroRatio,'#f59e0b');strokeGrd.addColorStop(1,'#f59e0b');ctx.beginPath();ctx.strokeStyle='#666';ctx.lineWidth=1;ctx.setLineDash([5,5]);ctx.moveTo(pad,y0);ctx.lineTo(w,y0);ctx.stroke();ctx.setLineDash([]);const stepX=(w-pad)/(d.length-1);
+    const getX=(i)=>pad+(firstSample+i)*stepX;
+    if(samples.length===1){
+        ctx.fillStyle=strokeGrd;
+        ctx.fillRect(w-3,getY(samples[0])-1,3,3);
+    }else{
+        ctx.beginPath();ctx.moveTo(getX(0),y0);samples.forEach((v,i)=>{ctx.lineTo(getX(i),getY(v))});ctx.lineTo(w,y0);ctx.fillStyle=fillGrd;ctx.fill();
+        ctx.beginPath();samples.forEach((v,i)=>{let x=getX(i);let y=getY(v);if(i==0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});
+        ctx.lineWidth=2;ctx.strokeStyle=strokeGrd;ctx.shadowBlur=10;ctx.shadowColor="rgba(255,255,255,0.2)";ctx.stroke();ctx.shadowBlur=0;
+    }
     ctx.textBaseline='top';
     let nextRelativeLabelX=w;
     for(let i=d.length-1;i>=0;i-=20){

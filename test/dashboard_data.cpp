@@ -37,6 +37,7 @@ float g_runtime_cvl, g_cvl_voltage, g_runtime_proto_ccl_cap, g_runtime_proto_dcl
     g_maint_target_v, g_charge_amps, g_discharge_amps, g_safe_volt, g_safe_cell,
     g_tc_min, g_tc_max, g_td_min, g_td_max, g_safe_drift;
 int32_t powerHistory[HISTORY_LEN];
+int historyCount;
 bool g_victron_enable = true, g_runtime_proto_uv_hit, g_maint_charge_mode,
     g_runtime_auto_balance_due, g_expert_mode, g_serial_debug, g_sd_spy, g_sd_enable,
     g_mqtt_enable, g_mqtt_full, g_ha_enable, g_auto_balance_enable, g_easy_mode,
@@ -46,11 +47,21 @@ String g_ntp_server = "pool.ntp.org", g_mqtt_server = "broker",
 
 #include "dashboard_data_paths.h"
 
-int main() {
+int main(int argc, char **) {
   bms[0].valid = false;
   bms[1].valid = true;
   for (int c = 0; c < 16; ++c) bms[1].cells[c] = 3.120f + (c % 4) * 0.005f;
-  for (int i = 0; i < HISTORY_LEN; ++i)
-    powerHistory[i] = static_cast<int32_t>(1500 * std::sin(i / 80.0));
+  if (argc > 1) {
+    for (float sample : {1200.0f, 0.0f, -800.0f}) {
+      victronData.totalPower = sample;
+      updateHistory();
+    }
+  } else {
+    for (int i = 0; i < HISTORY_LEN; ++i) {
+      victronData.totalPower = static_cast<int32_t>(1500 * std::sin(i / 80.0));
+      updateHistory();
+    }
+  }
+  victronData.totalPower = 1500;
   handleData();
 }

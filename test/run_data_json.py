@@ -18,7 +18,7 @@ def check(source, build):
         re.search(r"^const char \*FW_VERSION = .*;$", text, re.M).group(),
         re.search(r"^  struct DailyEnergy \{.*?^  \} daily_energy = [^\n]*;$", text, re.M | re.S).group(),
         re.search(r"^#define HISTORY_LEN\s+\d+", text, re.M).group(),
-        re.search(r"^\s+int\d+_t powerHistory\[HISTORY_LEN\]; int historyIdx = 0;", text, re.M).group(),
+        re.search(r"^\s+int\d+_t powerHistory\[HISTORY_LEN\]; int historyIdx = 0;\n  int historyCount = 0;", text, re.M).group(),
         re.search(r"^String jsonEscape\(.*?^}", text, re.M | re.S).group(),
         re.search(r"^void handleData\(\) \{.*?^}", text, re.M | re.S).group(),
     ]
