@@ -137,8 +137,6 @@ struct {
   bool isKey(const char *key) { return ints.count(key) != 0; }
 } histStore;
 constexpr int HISTORY_LEN = 2;
-int16_t powerHistory[HISTORY_LEN];
-int historyIdx = 0;
 void addToLog(String, bool) {}
 #include "ntp_time_paths.h"
 

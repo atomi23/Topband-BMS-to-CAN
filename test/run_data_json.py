@@ -17,6 +17,8 @@ def check(source, build):
     parts = [
         re.search(r"^const char \*FW_VERSION = .*;$", text, re.M).group(),
         re.search(r"^  struct DailyEnergy \{.*?^  \} daily_energy = [^\n]*;$", text, re.M | re.S).group(),
+        re.search(r"^#define HISTORY_LEN\s+\d+", text, re.M).group(),
+        re.search(r"^\s+int\d+_t powerHistory\[HISTORY_LEN\]; int historyIdx = 0;", text, re.M).group(),
         re.search(r"^String jsonEscape\(.*?^}", text, re.M | re.S).group(),
         re.search(r"^void handleData\(\) \{.*?^}", text, re.M | re.S).group(),
     ]
@@ -32,6 +34,7 @@ def check(source, build):
         print(f"FAIL {source.name}: ACME\\operator: {exc}")
         return False
     data = json.loads(escaped)
+    assert data["history"][:3] == [33600, -33600, 0]
     assert all(data["config"][key] == special for key in ("mq_us", "mq_ip", "ntp"))
     assert data["config"]["fw"] == re.search(r'"([^"]*)"', parts[0]).group(1)
     assert data["log"] == f"<div class='log-ok'>{special}</div>"
