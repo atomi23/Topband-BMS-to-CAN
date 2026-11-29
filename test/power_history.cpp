@@ -21,6 +21,7 @@ class String {
 struct {
   std::map<std::string, std::vector<unsigned char>> blobs;
   int idx = -1;
+  int count = -1;
   bool readError = false;
 
   void begin(const char *, bool) {}
@@ -28,9 +29,11 @@ struct {
   float getFloat(const char *key, float fallback) {
     return std::strcmp(key, "i0") == 0 ? 1.25f : fallback;
   }
-  bool isKey(const char *) const { return idx != -1; }
-  int getInt(const char *, int fallback) const { return idx != -1 ? idx : fallback; }
-  void putInt(const char *, int value) { idx = value; }
+  int getInt(const char *key, int fallback) const {
+    const int value = std::strcmp(key, "hcount") == 0 ? count : idx;
+    return value != -1 ? value : fallback;
+  }
+  void putInt(const char *key, int value) { (std::strcmp(key, "hcount") == 0 ? count : idx) = value; }
   size_t getBytesLength(const char *key) const { return blobs.count(key) ? blobs.at(key).size() : 0; }
   size_t getBytes(const char *key, void *dest, size_t len) const {
     const auto entry = blobs.find(key);
@@ -57,7 +60,7 @@ bool check(bool condition, const char *what) {
 }
 
 bool emptyHistory() {
-  return historyIdx == 0 && std::all_of(powerHistory, powerHistory + HISTORY_LEN,
+  return historyIdx == 0 && historyCount == 0 && std::all_of(powerHistory, powerHistory + HISTORY_LEN,
                                        [](int32_t sample) { return sample == 0; });
 }
 
@@ -67,6 +70,7 @@ int main(int argc, char **argv) {
   const int watts[] = {33600, -33600, 32000};
   bool ok = true;
   historyIdx = HISTORY_LEN - 1;
+  historyCount = HISTORY_LEN - 1;
   for (int sample : watts) {
     const int idx = historyIdx;
     victronData.totalPower = sample;
@@ -78,6 +82,7 @@ int main(int argc, char **argv) {
     }
   }
   ok &= check(historyIdx == 2, "ring wraps after its last slot");
+  ok &= check(historyCount == HISTORY_LEN, "sample count saturates when ring wraps");
   if (ok) std::puts("PASS: updateHistory preserves +33600/-33600/32000 W");
 
   int16_t legacy[HISTORY_LEN] = {};
@@ -90,6 +95,7 @@ int main(int argc, char **argv) {
   loadHistory();
   ok &= check(historyIdx == 17 && std::equal(legacy, legacy + HISTORY_LEN, powerHistory),
               "legacy ring preserves every signed sample and index");
+  ok &= check(historyCount == HISTORY_LEN, "legacy rings with unknown count retain their entire history");
   ok &= check(daily_energy.in[0] == 1.25f, "daily energy still loads");
   saveHistory(false);
   ok &= check(blob.size() == sizeof(legacy), "energy-only save leaves the graph untouched");
@@ -122,6 +128,15 @@ int main(int argc, char **argv) {
   histStore.idx = -1;
   loadHistory();
   ok &= check(emptyHistory(), "no saved graph starts with an empty ring");
+  for (int sample : {1200, 0, -800}) {
+    victronData.totalPower = sample;
+    updateHistory();
+  }
+  saveHistory(true);
+  historyCount = 0;
+  loadHistory();
+  ok &= check(historyIdx == 3 && historyCount == 3 && powerHistory[1] == 0,
+              "partial graph saves and restores its count, including measured zero");
   if (ok) std::puts("PASS: legacy migration, 32-bit save/reload, missing and invalid history");
   return !ok;
 }

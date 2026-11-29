@@ -43,6 +43,7 @@ String g_ntp_server = "pool.ntp.org", g_mqtt_server = "broker",
 
 int main() {
   historyIdx = HISTORY_LEN - 1;
+  historyCount = HISTORY_LEN;
   powerHistory[historyIdx] = 33600;
   powerHistory[0] = -33600;
   handleData();

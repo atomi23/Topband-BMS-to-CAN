@@ -14,7 +14,7 @@ def check(source, build):
     text = source.read_text()
     parts = [
         re.search(r"^#define HISTORY_LEN\s+\d+", text, re.M).group(),
-        re.search(r"^\s+int\d+_t powerHistory\[HISTORY_LEN\]; int historyIdx = 0;", text, re.M).group(),
+        re.search(r"^\s+int\d+_t powerHistory\[HISTORY_LEN\]; int historyIdx = 0;\n  int historyCount = 0;", text, re.M).group(),
         re.search(r"^  struct DailyEnergy \{.*?^  \} daily_energy = [^\n]*;$", text, re.M | re.S).group(),
         re.search(r"^void loadHistory\(\) \{.*?^}", text, re.M | re.S).group(),
         re.search(r"^void saveHistory\(bool includeGraph\) \{.*?^}", text, re.M | re.S).group(),
