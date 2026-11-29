@@ -2584,13 +2584,13 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
         
         // --- Live display (runtime vs configured limits) ---
         if(d.victron && d.config) {
-             let cfg_c = d.config.cfg_chg || 0;
-             let cfg_d = d.config.cfg_dis || 0;
+             let cfg_c = d.victron.cfg_chg || 0;
+             let cfg_d = d.victron.cfg_dis || 0;
              let real_c = d.victron.max_chg;
              let real_d = d.victron.max_dis;
              
              let col_c = (real_c < cfg_c) ? "#f59e0b" : "#10b981"; 
-             let col_d = (real_d < cfg_d) ? "#f59e0b" : "#f59e0b"; 
+             let col_d = (real_d < cfg_d) ? "#f59e0b" : "#10b981";
 
              document.getElementById('v_chg').innerHTML = `<span style="color:${col_c}">${real_c} A</span> <span style="opacity:0.5;font-size:0.7em;">/ ${cfg_c} A</span>`;
              document.getElementById('v_dis').innerHTML = `<span style="color:${col_d}">${real_d} A</span> <span style="opacity:0.5;font-size:0.7em;">/ ${cfg_d} A</span>`;
