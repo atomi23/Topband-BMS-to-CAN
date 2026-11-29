@@ -1695,7 +1695,11 @@ void mqttReconnect() {
 
 void sendMqttData() {
   if (g_mqtt_enable && mqtt.connected()) {
-    mqtt.publish("victron/status", "online", true);
+    if (!mqtt.publish("victron/status", "online", true)) {
+      espClient.stop();
+      addToLog("MQTT: publish failed (victron/status)", true);
+      return;
+    }
     String json = "{"; json += "\"soc\":" + String(victronData.avgSOC, 1) + ","; json += "\"p\":" + String(victronData.totalPower, 0) + ",";
     json += "\"i\":" + String(victronData.totalCurrent, 1) + ","; json += "\"v\":" + String(victronData.avgVoltage, 2) + ",";
     json += "\"alarm\":\"" + sys_error_msg + "\","; json += "\"active\":" + String(victronData.activePacks);
@@ -1725,7 +1729,15 @@ void sendMqttData() {
       }
       json += "]";
     }
-    json += "}"; mqtt.publish("victron/data", json.c_str());
+    json += "}";
+    const unsigned int length = json.length();
+    const auto *payload = reinterpret_cast<const uint8_t *>(json.c_str());
+    if (!mqtt.beginPublish("victron/data", length, false) ||
+        mqtt.write(payload, length) != length || !mqtt.endPublish()) {
+      // A partial MQTT packet cannot be recovered on this connection.
+      espClient.stop();
+      addToLog("MQTT: publish failed (victron/data)", true);
+    }
   }
 }
 
