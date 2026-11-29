@@ -12,6 +12,7 @@
 #include <Preferences.h>
 #include <SD.h>
 #include <SPI.h>
+#include <sys/time.h>
 
 // ==========================================
 // 1. HARDWARE (genau EINS aktivieren)
@@ -173,10 +174,17 @@ void mqttReconnect();
   bool sd_ok = false; bool sd_error_flag = false;
   int g_theme_id = 0; String g_ntp_server = "pool.ntp.org"; int g_timezone_offset = 1;
   int16_t powerHistory[HISTORY_LEN]; int historyIdx = 0; 
-  float daily_in[7]; float daily_out[7];
-  unsigned long last_energy_calc = 0; unsigned long last_flash_save = 0;
+  struct DailyEnergy {
+    int32_t day;
+    float in[7];
+    float out[7];
+    float pending_in;
+    float pending_out;
+  } daily_energy = {-1, {}, {}, 0, 0};
+  unsigned long last_energy_calc = 0;
+  bool energy_sampled = false;
+  bool energy_clock_valid = false;
   unsigned long last_hist_time = 0; unsigned long last_sd_time = 0; unsigned long last_mqtt_time = 0;
-  int current_day = -1;
 #endif
 
 int g_bms_count = 2; int g_force_cell_count = 0; int g_detected_cells = 0; 
@@ -1115,10 +1123,12 @@ void addToLog(String msg, bool error) {
 }
 
 // getLocalTime() waits up to 5 s for an NTP sync; the main loop must not block.
+bool readLocalTime(struct tm *t, time_t now) {
+  return localtime_r(&now, t) && t->tm_year > (2016 - 1900);
+}
+
 bool readLocalTime(struct tm *t) {
-  time_t now = time(nullptr);
-  localtime_r(&now, t);
-  return t->tm_year > (2016 - 1900);
+  return readLocalTime(t, time(nullptr));
 }
 
 String getTimeStr() {
@@ -1532,7 +1542,14 @@ static void serviceCan() {
 #ifdef MODE_SMART_WIFI
 void loadHistory() {
   histStore.begin("h", true);
-  for (int i = 0; i < 7; i++) { daily_in[i] = histStore.getFloat(("i" + String(i)).c_str(), 0); daily_out[i] = histStore.getFloat(("o" + String(i)).c_str(), 0); }
+  if (histStore.getBytesLength("daily") != sizeof(daily_energy) ||
+      histStore.getBytes("daily", &daily_energy, sizeof(daily_energy)) != sizeof(daily_energy)) {
+    daily_energy = {-1, {}, {}, 0, 0};
+    for (int i = 0; i < 7; i++) {
+      daily_energy.in[i] = histStore.getFloat(("i" + String(i)).c_str(), 0);
+      daily_energy.out[i] = histStore.getFloat(("o" + String(i)).c_str(), 0);
+    }
+  }
   size_t storedLen = histStore.getBytesLength("hdat");
   if(histStore.isKey("hidx") && storedLen == sizeof(powerHistory)) { historyIdx = histStore.getInt("hidx", 0); histStore.getBytes("hdat", powerHistory, sizeof(powerHistory)); } 
   else { for(int i=0; i<HISTORY_LEN; i++) powerHistory[i] = 0; }
@@ -1540,17 +1557,58 @@ void loadHistory() {
 }
 void saveHistory(bool includeGraph) {
   histStore.begin("h", false);
-  for (int i = 0; i < 7; i++) { histStore.putFloat(("i" + String(i)).c_str(), daily_in[i]); histStore.putFloat(("o" + String(i)).c_str(), daily_out[i]); }
+  histStore.putBytes("daily", &daily_energy, sizeof(daily_energy));
   if(includeGraph) { histStore.putInt("hidx", historyIdx); histStore.putBytes("hdat", powerHistory, sizeof(powerHistory)); }
   histStore.end(); addToLog("Stats Saved", false);
 }
-void shiftHistory() { for (int i = 6; i > 0; i--) { daily_in[i] = daily_in[i - 1]; daily_out[i] = daily_out[i - 1]; } daily_in[0] = 0; daily_out[0] = 0; saveHistory(false); }
+static int localDayNumber(const struct tm &t) {
+  const int previous_year = t.tm_year + 1899;
+  return previous_year * 365 + previous_year / 4 - previous_year / 100 + previous_year / 400 + t.tm_yday;
+}
+
+static void shiftHistory(int days) {
+  for (int i = 6; i >= 0; --i) {
+    daily_energy.in[i] = i >= days ? daily_energy.in[i - days] : 0;
+    daily_energy.out[i] = i >= days ? daily_energy.out[i - days] : 0;
+  }
+}
+
 void calculateEnergy() {
-  unsigned long now = millis(); if (last_energy_calc == 0) { last_energy_calc = now; return; }
-  double h = (now - last_energy_calc) / 3600000.0; last_energy_calc = now;
-  double kw = victronData.totalPower / 1000.0;
-  if (kw > 0) daily_in[0] += (kw * h); else daily_out[0] += (fabs(kw) * h);
-  struct tm t; if (readLocalTime(&t)) { if (current_day != -1 && current_day != t.tm_mday) shiftHistory(); current_day = t.tm_mday; if (t.tm_hour == 0 && t.tm_min == 0 && t.tm_sec < 5) { if(now - last_flash_save > 60000) { saveHistory(false); last_flash_save = now; } } }
+  const unsigned long now = millis();
+  unsigned long elapsed = energy_sampled ? now - last_energy_calc : 0;
+  last_energy_calc = now;
+  energy_sampled = true;
+  const double power = victronData.totalPower;
+  const double kwh_per_ms = fabs(power) / 3600000000.0;
+
+  struct timeval wall;
+  struct tm t;
+  const int day = gettimeofday(&wall, nullptr) == 0 && readLocalTime(&t, wall.tv_sec) ? localDayNumber(t) : -1;
+  const int previous_day = daily_energy.day;
+  if (day < 0 || day < previous_day) {
+    (power > 0 ? daily_energy.pending_in : daily_energy.pending_out) += kwh_per_ms * elapsed;
+    energy_clock_valid = false;
+    return;
+  }
+
+  const int days = previous_day < 0 ? 0 : day - previous_day;
+  if (days > 0) shiftHistory(days);
+  daily_energy.day = day;
+  daily_energy.in[0] += daily_energy.pending_in;
+  daily_energy.out[0] += daily_energy.pending_out;
+  daily_energy.pending_in = daily_energy.pending_out = 0;
+
+  float *buckets = power > 0 ? daily_energy.in : daily_energy.out;
+  const int oldest = energy_clock_valid ? days : 0;
+  unsigned long day_ms = ((t.tm_hour * 60UL + t.tm_min) * 60 + t.tm_sec) * 1000 + wall.tv_usec / 1000;
+  for (int i = 0; elapsed && i <= oldest && i < 7; ++i) {
+    const unsigned long part = i == oldest || elapsed < day_ms ? elapsed : day_ms;
+    buckets[i] += kwh_per_ms * part;
+    elapsed -= part;
+    day_ms = 86400000UL;
+  }
+  energy_clock_valid = true;
+  if (day != previous_day) saveHistory(false);
 }
 void updateHistory() { powerHistory[historyIdx] = (int16_t)victronData.totalPower; historyIdx++; if (historyIdx >= HISTORY_LEN) historyIdx = 0; }
 void initSD() {
@@ -2177,9 +2235,11 @@ void handleData() {
   j += "\"safe_lock\": " + String(((alarm_flags & 0x02) || (alarm_flags & 0x10) || (alarm_flags & 0x40) || (alarm_flags & 0x80)) ? "true" : "false") + ", ";
   j += "\"history\": ["; int startIdx = historyIdx; 
   for (int i = 0; i < HISTORY_LEN; i++) { int idx = (startIdx + i) % HISTORY_LEN; if (i > 0) j += ","; j += String(powerHistory[idx]); }
-  j += "], "; j += "\"days_in\": ["; for(int i=0; i<7; i++) { if(i>0) j+=","; j+=String(daily_in[i],2); } j += "], ";
-  j += "\"days_out\": ["; for(int i=0; i<7; i++) { if(i>0) j+=","; j+=String(daily_out[i],2); } j += "], ";
-  j += "\"energy\": {\"in\": " + String(daily_in[0], 2) + ", \"out\": " + String(daily_out[0], 2) + "}, ";
+  const float today_in = daily_energy.in[0] + daily_energy.pending_in;
+  const float today_out = daily_energy.out[0] + daily_energy.pending_out;
+  j += "], "; j += "\"days_in\": ["; for(int i=0; i<7; i++) { if(i>0) j+=","; j+=String(i == 0 ? today_in : daily_energy.in[i],2); } j += "], ";
+  j += "\"days_out\": ["; for(int i=0; i<7; i++) { if(i>0) j+=","; j+=String(i == 0 ? today_out : daily_energy.out[i],2); } j += "], ";
+  j += "\"energy\": {\"in\": " + String(today_in, 2) + ", \"out\": " + String(today_out, 2) + "}, ";
   j += "\"bms\": [";
   for (int i = 0; i < g_bms_count; i++) {
     if (i > 0) j += ",";
