@@ -89,5 +89,6 @@ def check(source, build):
     return True
 
 
-with tempfile.TemporaryDirectory(prefix="dashboard-offline-") as directory:
-    sys.exit(not all([check(source, pathlib.Path(directory)) for source in sources]))
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="dashboard-offline-") as directory:
+        sys.exit(not all([check(source, pathlib.Path(directory)) for source in sources]))
