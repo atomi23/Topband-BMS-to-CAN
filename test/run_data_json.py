@@ -16,6 +16,7 @@ def check(source, build):
     text = source.read_text()
     parts = [
         re.search(r"^const char \*FW_VERSION = .*;$", text, re.M).group(),
+        re.search(r"^  struct DailyEnergy \{.*?^  \} daily_energy = [^\n]*;$", text, re.M | re.S).group(),
         re.search(r"^String jsonEscape\(.*?^}", text, re.M | re.S).group(),
         re.search(r"^void handleData\(\) \{.*?^}", text, re.M | re.S).group(),
     ]

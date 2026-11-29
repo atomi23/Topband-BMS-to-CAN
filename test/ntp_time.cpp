@@ -1,11 +1,14 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <iostream>
 #include <map>
 #include <string>
 #include <type_traits>
+#include <vector>
+#include <sys/time.h>
 
 #define constrain(amt, low, high) ((amt) < (low) ? (low) : ((amt) > (high) ? (high) : (amt)))
 
@@ -26,15 +29,22 @@ struct String {
   bool operator==(const char *other) const { return value == other; }
   bool operator!=(const char *other) const { return value != other; }
   String operator+(const String &other) const { return value + other.value; }
+  friend String operator+(const char *left, const String &right) { return String(left) + right; }
 };
 
 uint32_t fake_millis = 0;
 time_t fake_epoch = 0;
+int fake_usec = 0;
 uint32_t millis() { return fake_millis; }
 void delay(uint32_t ms) { fake_millis += ms; }
 time_t time(time_t *out) {
   if (out) *out = fake_epoch;
   return fake_epoch;
+}
+int gettimeofday(struct timeval *out, decltype(nullptr)) {
+  out->tv_sec = fake_epoch;
+  out->tv_usec = fake_usec;
+  return 0;
 }
 
 // Copy of getLocalTime() from arduino-esp32 3.3.12 cores/esp32/esp32-hal-time.c
@@ -103,16 +113,42 @@ void configModeCallback(WiFiManager *) {}
 void setLed(int, int, int) {}
 
 struct { double totalPower = 0; } victronData;
-float daily_in[7];
-float daily_out[7];
-unsigned long last_energy_calc = 0;
-unsigned long last_flash_save = 0;
-int current_day = -1;
-int shifted_days = 0;
-void saveHistory(bool) {}
-void shiftHistory() { ++shifted_days; }
-
+struct {
+  std::map<std::string, float> floats;
+  std::map<std::string, int> ints;
+  std::map<std::string, std::vector<char>> blobs;
+  void begin(const char *, bool) {}
+  void end() {}
+  float getFloat(const char *key, float fallback) { return floats.count(key) ? floats.at(key) : fallback; }
+  void putFloat(const char *key, float value) { floats[key] = value; }
+  int getInt(const char *key, int fallback) { return ints.count(key) ? ints.at(key) : fallback; }
+  void putInt(const char *key, int value) { ints[key] = value; }
+  size_t getBytesLength(const char *key) { return blobs.count(key) ? blobs.at(key).size() : 0; }
+  size_t getBytes(const char *key, void *data, size_t len) {
+    size_t size = getBytesLength(key);
+    if (!size || size > len) return 0;
+    std::memcpy(data, blobs.at(key).data(), size);
+    return size;
+  }
+  void putBytes(const char *key, const void *data, size_t len) {
+    const char *first = static_cast<const char *>(data);
+    blobs[key].assign(first, first + len);
+  }
+  bool isKey(const char *key) { return ints.count(key) != 0; }
+} histStore;
+constexpr int HISTORY_LEN = 2;
+int16_t powerHistory[HISTORY_LEN];
+int historyIdx = 0;
+void addToLog(String, bool) {}
 #include "ntp_time_paths.h"
+
+#ifdef DATED_ENERGY
+auto &daily_in = daily_energy.in;
+auto &daily_out = daily_energy.out;
+int historyDay() { return daily_energy.day; }
+#else
+int historyDay() { return current_day; }
+#endif
 
 }  // namespace sketch
 
@@ -130,6 +166,89 @@ uint32_t elapsed(F run) {
   uint32_t start = fake_millis;
   run();
   return fake_millis - start;
+}
+
+void rebootEnergy() {
+  fake_epoch = 0;
+  fake_usec = 0;
+  fake_millis = 1000;
+  last_energy_calc = 0;
+#ifdef DATED_ENERGY
+  energy_sampled = energy_clock_valid = false;
+#else
+  last_flash_save = 0;
+  current_day = -1;
+#endif
+  victronData.totalPower = 0;
+  loadHistory();
+}
+
+void checkDailyEnergy() {
+  setenv("TZ", "UTC-2", 1);
+  tzset();
+  constexpr time_t midnight = 1798754400;  // 2027-01-01 00:00:00 local, 2026-12-31 22:00:00 UTC
+  histStore = {};
+  rebootEnergy();
+  fake_epoch = midnight - 1;
+  calculateEnergy();
+  fake_millis += 1;
+  calculateEnergy();
+  victronData.totalPower = 3600;
+  fake_epoch += 2;
+  fake_millis += 2000;
+  calculateEnergy();
+  expect(std::abs(daily_in[0] - 0.001) < 1e-7 && std::abs(daily_in[1] - 0.001) < 1e-7,
+         "local midnight splits a 3.6 kW interval (today=" + std::to_string(daily_in[0]) +
+             ", yesterday=" + std::to_string(daily_in[1]) + " kWh)");
+
+  histStore = {};
+  rebootEnergy();
+  fake_epoch = midnight - 1;
+  fake_usec = 750000;
+  calculateEnergy();
+  fake_millis += 1;
+  calculateEnergy();
+  fake_epoch = midnight;
+  fake_usec = 250000;
+  fake_millis += 500;
+  victronData.totalPower = -3600;
+  calculateEnergy();
+  expect(std::abs(daily_out[0] - 0.00025) < 1e-7 && std::abs(daily_out[1] - 0.00025) < 1e-7,
+         "subsecond midnight split works for discharge");
+
+  histStore = {};
+  rebootEnergy();
+  fake_epoch = midnight - 1;
+  calculateEnergy();
+  calculateEnergy();
+  daily_in[0] = 12;
+  daily_out[0] = 8;
+  saveHistory(false);
+  const auto saved = histStore;
+  for (int days : {0, 1, 2, 8}) {
+    histStore = saved;
+    rebootEnergy();
+    calculateEnergy();
+    expect(daily_in[0] == 12 && daily_out[0] == 8, "unsynced reboot leaves the saved history alone");
+    fake_epoch = midnight - 1 + days * 86400;
+    calculateEnergy();
+    bool correctly_aged = true;
+    for (int i = 0; i < 7; ++i) {
+      correctly_aged &= daily_in[i] == (i == days ? 12 : 0) && daily_out[i] == (i == days ? 8 : 0);
+    }
+    expect(correctly_aged, "first sync after " + std::to_string(days) +
+         " day(s) ages both counters (today=" + std::to_string(daily_in[0]) +
+         ", yesterday=" + std::to_string(daily_in[1]) + " kWh)");
+  }
+
+  histStore = {};
+  histStore.putFloat("i0", 5);
+  histStore.putFloat("o1", 3);
+  rebootEnergy();
+  fake_epoch = midnight;
+  calculateEnergy();
+  calculateEnergy();
+  expect(daily_in[0] == 5 && daily_out[1] == 3, "undated legacy history is adopted without shifting");
 }
 
 int main() {
@@ -155,7 +274,7 @@ int main() {
   uint32_t energy_ms = elapsed([] { calculateEnergy(); });
   expect(str_ms == 0 && unsynced == "1s", "unsynced getTimeStr: " + std::to_string(str_ms) + " ms, \"" + unsynced + "\"");
   expect(data_ms == 0 && unsynced_ts == 0, "unsynced /data timestamp: " + std::to_string(data_ms) + " ms, ts=" + std::to_string(unsynced_ts));
-  expect(energy_ms == 0 && current_day == -1, "unsynced calculateEnergy: " + std::to_string(energy_ms) + " ms");
+  expect(energy_ms == 0 && historyDay() == -1, "unsynced calculateEnergy: " + std::to_string(energy_ms) + " ms");
 
   fake_epoch = 1795422896;  // 2026-11-23 08:34:56 UTC
   std::string synced;
@@ -165,14 +284,20 @@ int main() {
   energy_ms = elapsed([] { calculateEnergy(); });
   expect(str_ms == 0 && synced == "08:34:56", "synced getTimeStr: " + std::to_string(str_ms) + " ms, \"" + synced + "\"");
   expect(data_ms == 0 && synced_ts == 1795422896UL, "synced /data timestamp: " + std::to_string(data_ms) + " ms, ts=" + std::to_string(synced_ts));
-  expect(energy_ms == 0 && current_day == 23 && shifted_days == 0, "synced calculateEnergy: day " + std::to_string(current_day));
+  struct tm local;
+  expect(energy_ms == 0 && historyDay() != -1 && readLocalTime(&local) && local.tm_mday == 23,
+         "synced calculateEnergy: local clock is on day 23");
+  const int synced_day = historyDay();
+  daily_in[0] = 1;
   fake_epoch += 24 * 3600;
   calculateEnergy();
-  expect(current_day == 24 && shifted_days == 1, "day change shifts energy history once");
+  expect(historyDay() == synced_day + 1 && daily_in[1] == 1 && daily_in[0] == 0, "day change shifts energy history once");
+
+  checkDailyEnergy();
 
   if (failures) {
-    std::cout << "FAIL: " << failures << " NTP/time cases\n";
+    std::cout << "FAIL: " << failures << " NTP/time and daily energy cases\n";
     return 1;
   }
-  std::cout << "PASS: saved NTP settings applied at boot; time reads never wait\n";
+  std::cout << "PASS: saved NTP settings applied at boot; time reads never wait; daily energy follows local dates\n";
 }

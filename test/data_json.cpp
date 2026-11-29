@@ -59,7 +59,7 @@ int g_bms_count = 1, g_force_cell_count, g_temp_mode, g_can_protocol, g_theme_id
 unsigned long g_auto_balance_last_ts;
 float g_runtime_cvl, g_cvl_voltage, g_runtime_proto_ccl_cap, g_runtime_proto_dcl_cap,
     g_maint_target_v, g_charge_amps, g_discharge_amps, g_safe_volt, g_safe_cell,
-    g_tc_min, g_tc_max, g_td_min, g_td_max, g_safe_drift, daily_in[7], daily_out[7];
+    g_tc_min, g_tc_max, g_td_min, g_td_max, g_safe_drift;
 int16_t powerHistory[HISTORY_LEN];
 bool g_victron_enable = true, g_runtime_proto_uv_hit, g_maint_charge_mode,
     g_runtime_auto_balance_due, g_expert_mode, g_serial_debug, g_sd_spy, g_sd_enable,
