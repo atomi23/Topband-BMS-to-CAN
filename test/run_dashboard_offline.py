@@ -13,14 +13,23 @@ sources = [pathlib.Path(path) for path in sys.argv[1:]] or sorted(root.glob("Top
 chrome = os.environ.get("CHROME") or shutil.which("google-chrome") or shutil.which("chromium")
 
 # Runs before the dashboard script: serves /data from the firmware's own handleData()
-# output and records cards, chart strokes and script errors after grid and list renders.
+# output and records cards, the chart trace and its axis before and after time sync.
 PROBE = """<script>
 window.__errors = [];
 addEventListener('error', e => __errors.push(String(e.message)));
 addEventListener('unhandledrejection', e => __errors.push(String(e.reason)));
 let __strokes = 0;
+let __axis = [];
 const __stroke = CanvasRenderingContext2D.prototype.stroke;
-CanvasRenderingContext2D.prototype.stroke = function () { __strokes++; return __stroke.apply(this, arguments); };
+CanvasRenderingContext2D.prototype.stroke = function () {
+  if (this.canvas.id === 'chart' && this.strokeStyle instanceof CanvasGradient) __strokes++;
+  return __stroke.apply(this, arguments);
+};
+const __fillText = CanvasRenderingContext2D.prototype.fillText;
+CanvasRenderingContext2D.prototype.fillText = function (label) {
+  if (this.canvas.id === 'chart' && this.textBaseline === 'top') __axis.push(label);
+  return __fillText.apply(this, arguments);
+};
 const __data = %s;
 window.fetch = url => Promise.resolve({
   json: () => Promise.resolve(String(url).startsWith('/data') ? JSON.parse(JSON.stringify(__data)) : {}),
@@ -31,9 +40,16 @@ function __capture(view) {
   __views[view] = {
     cards: [...document.querySelectorAll('#bmsCon > [id^="bms-"]')].map(el => el.innerText.replace(/\\s+/g, ' ').trim()),
     strokes: __strokes,
+    axis: __axis,
   };
 }
-setTimeout(() => { __capture('grid'); __strokes = 0; toggleView(); }, 2500);
+setTimeout(() => {
+  __capture('grid');
+  __strokes = 0;
+  __axis = [];
+  __data.ts = Date.UTC(2026, 10, 29, 18, 30) / 1000;
+  toggleView();
+}, 2500);
 setTimeout(() => {
   __capture('list');
   document.body.setAttribute('data-probe', JSON.stringify({views: __views, errors: __errors}));
@@ -65,10 +81,17 @@ def dashboard_html(text):
 def check(source, build):
     text = source.read_text()
     page = build / f"{source.stem}.html"
-    page.write_text(dashboard_html(text).replace("<head>", "<head>" + PROBE % firmware_data(text, build), 1))
+    data = firmware_data(text, build)
+    payload = json.loads(data)
+    if payload["ts"] != 0 or not any(payload["history"]):
+        print(f"FAIL {source.name}: expected nonzero history with an unsynced timestamp")
+        return False
+    page.write_text(dashboard_html(text).replace("<head>", "<head>" + PROBE % data, 1))
     dom = subprocess.check_output([chrome, "--headless=new", "--no-sandbox", "--disable-gpu",
+                                   "--window-size=1440,900",
                                    f"--user-data-dir={build / 'chrome'}", "--virtual-time-budget=5000",
-                                   "--dump-dom", page.as_uri()], text=True, stderr=subprocess.DEVNULL)
+                                   "--dump-dom", page.as_uri()], text=True, stderr=subprocess.DEVNULL,
+                                  env={**os.environ, "TZ": "UTC"})
     probe = json.loads(re.search(r'data-probe="([^"]*)"', dom).group(1).replace("&quot;", '"').replace("&amp;", "&"))
     failures = [f"script error: {error}" for error in probe["errors"]]
     for view, result in probe["views"].items():
@@ -80,12 +103,15 @@ def check(source, build):
                 failures.append(f"{view}: offline pack #0 not marked OFF: {cards[0]!r}")
             if "80%" not in cards[1]:
                 failures.append(f"{view}: online pack #1 missing SOC: {cards[1]!r}")
-        if view == "grid" and result["strokes"] == 0:
-            failures.append(f"{view}: power chart not drawn")
+        state, expected_labels = ("unsynced", {"0 min", "-2 h"}) if view == "grid" else ("synced", {"18:30", "16:30"})
+        if result["strokes"] == 0:
+            failures.append(f"{state}: power trace not drawn")
+        if not expected_labels.issubset(result["axis"]):
+            failures.append(f"{state}: expected axis labels {sorted(expected_labels)}, got {result['axis']}")
     if failures:
         print(f"FAIL {source.name}: " + "; ".join(failures))
         return False
-    print(f"PASS {source.name}: offline pack #0 and online pack #1 render in grid and list, chart drawn")
+    print(f"PASS {source.name}: offline pack #0 and online pack #1 render in grid and list, power trace uses relative then clock labels")
     return True
 
 

@@ -2543,7 +2543,35 @@ async function haDiscoveryClear(){
 }
 let dragSrc=null;function dragStart(e){dragSrc=this;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/html',this.innerHTML);this.style.opacity='0.4'}function dragOver(e){if(e.preventDefault){e.preventDefault()}e.dataTransfer.dropEffect='move';return false}function dragDrop(e){if(dragSrc!=this){let srcHTML=dragSrc.innerHTML;let tgtHTML=this.innerHTML;dragSrc.innerHTML=tgtHTML;this.innerHTML=srcHTML;}return false}function dragEnd(e){this.style.opacity='1'}function enableDrag(){let items=document.querySelectorAll('.draggable');items.forEach(item=>{item.setAttribute('draggable',true);item.addEventListener('dragstart',dragStart);item.addEventListener('dragover',dragOver);item.addEventListener('drop',dragDrop);item.addEventListener('dragend',dragEnd)})}
 function toggleEdit(){editMode=!editMode;let btn=document.getElementById('editBtn');btn.style.background=editMode?'#ef4444':'rgba(255,255,255,0.1)';document.body.classList.toggle('edit-active')}
-function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.clientWidth;c.height=220;const w=c.width,h=c.height,pad=40,bPad=30,tPad=30;ctx.clearRect(0,0,w,h);let min=9999,max=-9999;let allZero=true;for(let i=0;i<d.length;i++){if(d[i]<min)min=d[i];if(d[i]>max)max=d[i];if(d[i]!=0)allZero=false}if(allZero){min=-100;max=100}else{let range=max-min;if(range<10)range=10;min-=range*0.1;max+=range*0.1}let r=max-min;const drawH=h-bPad-tPad;const getY=(v)=>tPad+drawH-((v-min)/r*drawH);const y0=getY(0);ctx.textAlign="right";ctx.textBaseline="middle";ctx.fillStyle="#aaa";ctx.font='10px sans-serif';const steps=4;for(let i=0;i<=steps;i++){let val=min+(r*(i/steps));let y=getY(val);ctx.beginPath();ctx.strokeStyle="rgba(255,255,255,0.05)";ctx.moveTo(pad,y);ctx.lineTo(w,y);ctx.stroke();ctx.fillText(Math.round(val),pad-5,y)}let fillGrd=ctx.createLinearGradient(0,0,0,h-bPad);let zeroRatio=(max-0)/r;if(zeroRatio<0)zeroRatio=0;if(zeroRatio>1)zeroRatio=1;fillGrd.addColorStop(0,'rgba(16, 185, 129, 0.4)');fillGrd.addColorStop(zeroRatio,'rgba(16, 185, 129, 0.1)');fillGrd.addColorStop(zeroRatio,'rgba(245, 158, 11, 0.1)');fillGrd.addColorStop(1,'rgba(245, 158, 11, 0.4)');let strokeGrd=ctx.createLinearGradient(0,0,0,h-bPad);strokeGrd.addColorStop(0,'#10b981');strokeGrd.addColorStop(zeroRatio,'#10b981');strokeGrd.addColorStop(zeroRatio,'#f59e0b');strokeGrd.addColorStop(1,'#f59e0b');ctx.beginPath();ctx.strokeStyle='#666';ctx.lineWidth=1;ctx.setLineDash([5,5]);ctx.moveTo(pad,y0);ctx.lineTo(w,y0);ctx.stroke();ctx.setLineDash([]);const stepX=(w-pad)/(d.length-1);ctx.beginPath();ctx.moveTo(pad,y0);d.forEach((v,i)=>{ctx.lineTo(pad+(i*stepX),getY(v))});ctx.lineTo(w,y0);ctx.fillStyle=fillGrd;ctx.fill();ctx.beginPath();d.forEach((v,i)=>{let x=pad+(i*stepX);let y=getY(v);if(i==0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.lineWidth=2;ctx.strokeStyle=strokeGrd;ctx.shadowBlur=10;ctx.shadowColor="rgba(255,255,255,0.2)";ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#666';ctx.textAlign='center';ctx.textBaseline="top";for(let i=d.length-1;i>=0;i-=20){let x=pad+(i*stepX);let date=new Date((ts-((d.length-1-i)*180))*1000);let hrs=date.getHours();ctx.beginPath();ctx.strokeStyle='rgba(255,255,255,0.05)';ctx.moveTo(x,0);ctx.lineTo(x,h-bPad);ctx.stroke();ctx.beginPath();ctx.strokeStyle='#666';ctx.moveTo(x,h-bPad);ctx.lineTo(x,h-bPad+5);ctx.stroke();if(hrs%2===0||i===d.length-1){let label=hrs.toString().padStart(2,'0')+":"+date.getMinutes().toString().padStart(2,'0');if(hrs===0){label=date.getDate().toString().padStart(2,'0')+"."+(date.getMonth()+1).toString().padStart(2,'0')+".";ctx.fillStyle='#ccc'}else{ctx.fillStyle='#666'}ctx.fillText(label,x,h-bPad+5)}}}
+function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.clientWidth;c.height=220;const w=c.width,h=c.height,pad=40,bPad=30,tPad=30;ctx.clearRect(0,0,w,h);let min=9999,max=-9999;let allZero=true;for(let i=0;i<d.length;i++){if(d[i]<min)min=d[i];if(d[i]>max)max=d[i];if(d[i]!=0)allZero=false}if(allZero){min=-100;max=100}else{let range=max-min;if(range<10)range=10;min-=range*0.1;max+=range*0.1}let r=max-min;const drawH=h-bPad-tPad;const getY=(v)=>tPad+drawH-((v-min)/r*drawH);const y0=getY(0);ctx.textAlign="right";ctx.textBaseline="middle";ctx.fillStyle="#aaa";ctx.font='10px sans-serif';const steps=4;for(let i=0;i<=steps;i++){let val=min+(r*(i/steps));let y=getY(val);ctx.beginPath();ctx.strokeStyle="rgba(255,255,255,0.05)";ctx.moveTo(pad,y);ctx.lineTo(w,y);ctx.stroke();ctx.fillText(Math.round(val),pad-5,y)}let fillGrd=ctx.createLinearGradient(0,0,0,h-bPad);let zeroRatio=(max-0)/r;if(zeroRatio<0)zeroRatio=0;if(zeroRatio>1)zeroRatio=1;fillGrd.addColorStop(0,'rgba(16, 185, 129, 0.4)');fillGrd.addColorStop(zeroRatio,'rgba(16, 185, 129, 0.1)');fillGrd.addColorStop(zeroRatio,'rgba(245, 158, 11, 0.1)');fillGrd.addColorStop(1,'rgba(245, 158, 11, 0.4)');let strokeGrd=ctx.createLinearGradient(0,0,0,h-bPad);strokeGrd.addColorStop(0,'#10b981');strokeGrd.addColorStop(zeroRatio,'#10b981');strokeGrd.addColorStop(zeroRatio,'#f59e0b');strokeGrd.addColorStop(1,'#f59e0b');ctx.beginPath();ctx.strokeStyle='#666';ctx.lineWidth=1;ctx.setLineDash([5,5]);ctx.moveTo(pad,y0);ctx.lineTo(w,y0);ctx.stroke();ctx.setLineDash([]);const stepX=(w-pad)/(d.length-1);ctx.beginPath();ctx.moveTo(pad,y0);d.forEach((v,i)=>{ctx.lineTo(pad+(i*stepX),getY(v))});ctx.lineTo(w,y0);ctx.fillStyle=fillGrd;ctx.fill();ctx.beginPath();d.forEach((v,i)=>{let x=pad+(i*stepX);let y=getY(v);if(i==0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.lineWidth=2;ctx.strokeStyle=strokeGrd;ctx.shadowBlur=10;ctx.shadowColor="rgba(255,255,255,0.2)";ctx.stroke();ctx.shadowBlur=0;
+    ctx.textBaseline='top';
+    let nextRelativeLabelX=w;
+    for(let i=d.length-1;i>=0;i-=20){
+        const x=pad+i*stepX;
+        const isLatest=i===d.length-1;
+        const ageMinutes=(d.length-1-i)*3;
+        ctx.beginPath();ctx.strokeStyle='rgba(255,255,255,0.05)';ctx.moveTo(x,0);ctx.lineTo(x,h-bPad);ctx.stroke();
+        ctx.beginPath();ctx.strokeStyle='#666';ctx.moveTo(x,h-bPad);ctx.lineTo(x,h-bPad+5);ctx.stroke();
+        ctx.textAlign=isLatest?'right':'center';
+        if(!ts){
+            if(isLatest || (ageMinutes%120===0 && x<=nextRelativeLabelX)){
+                ctx.fillStyle='#aaa';
+                ctx.fillText(isLatest?'0 min':`-${ageMinutes/60} h`,x,h-bPad+5);
+                nextRelativeLabelX=x-40;
+            }
+        }else{
+            const date=new Date((ts-ageMinutes*60)*1000);
+            const hrs=date.getHours();
+            if(hrs%2===0 || isLatest){
+                const label=hrs===0
+                    ? date.getDate().toString().padStart(2,'0')+"."+(date.getMonth()+1).toString().padStart(2,'0')+"."
+                    : hrs.toString().padStart(2,'0')+":"+date.getMinutes().toString().padStart(2,'0');
+                ctx.fillStyle=hrs===0?'#ccc':'#666';
+                ctx.fillText(label,x,h-bPad+5);
+            }
+        }
+    }
+}
     function drawBarChart(din, dout) {
         if(!din || !dout) return;
         const c=ctx.canvas; c.width=c.clientWidth; c.height=220; const w=c.width, h=c.height, pad=60, bPad=30, tPad=30; ctx.clearRect(0,0,w,h);
@@ -2693,7 +2721,7 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
                if(view==='list' && isVis && bEl.querySelector('.b-det')) bEl.querySelector('.b-det').style.display='block';
            }
         });
-        if(chartMode === 'power') { if(d.history && d.ts) drawChart(d.history, d.ts); } else { if(d.days_in && d.days_out) drawBarChart(d.days_in, d.days_out); }
+        if(chartMode === 'power') { drawChart(d.history, d.ts); } else { if(d.days_in && d.days_out) drawBarChart(d.days_in, d.days_out); }
       });
     }
     function toggleView(){ view=(view==='grid'?'list':'grid'); document.getElementById('btnView').innerText=(view==='grid'?'LIST':'GRID'); const m=document.getElementById('mainGrid'); if(view==='list'){ m.style.display='flex'; m.style.flexDirection='column'; } else { m.style.display='grid'; } document.getElementById('bmsCon').innerHTML=''; update(); }

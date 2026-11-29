@@ -10,7 +10,7 @@
 struct {
   void send(int, const char *, const String &body) { std::cout << body.bytes() << '\n'; }
 } server;
-bool readLocalTime(struct tm *) { return true; }
+bool readLocalTime(struct tm *) { return false; }
 bool getLocalTime(struct tm *t) { return readLocalTime(t); }
 unsigned long millis() { return 0; }
 
@@ -36,7 +36,7 @@ unsigned long g_auto_balance_last_ts;
 float g_runtime_cvl, g_cvl_voltage, g_runtime_proto_ccl_cap, g_runtime_proto_dcl_cap,
     g_maint_target_v, g_charge_amps, g_discharge_amps, g_safe_volt, g_safe_cell,
     g_tc_min, g_tc_max, g_td_min, g_td_max, g_safe_drift;
-int16_t powerHistory[HISTORY_LEN];
+int32_t powerHistory[HISTORY_LEN];
 bool g_victron_enable = true, g_runtime_proto_uv_hit, g_maint_charge_mode,
     g_runtime_auto_balance_due, g_expert_mode, g_serial_debug, g_sd_spy, g_sd_enable,
     g_mqtt_enable, g_mqtt_full, g_ha_enable, g_auto_balance_enable, g_easy_mode,
@@ -51,6 +51,6 @@ int main() {
   bms[1].valid = true;
   for (int c = 0; c < 16; ++c) bms[1].cells[c] = 3.120f + (c % 4) * 0.005f;
   for (int i = 0; i < HISTORY_LEN; ++i)
-    powerHistory[i] = static_cast<int16_t>(1500 * std::sin(i / 80.0));
+    powerHistory[i] = static_cast<int32_t>(1500 * std::sin(i / 80.0));
   handleData();
 }
