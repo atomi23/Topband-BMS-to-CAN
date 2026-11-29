@@ -52,15 +52,13 @@ struct {
   float current, voltage, minCellV, maxCellV, avgTemp, temps[7], cells[1];
 } bms[1];
 
-const int HISTORY_LEN = 960;
 const bool HAS_SD_CARD = true;
 int g_bms_count = 1, g_force_cell_count, g_temp_mode, g_can_protocol, g_theme_id,
-    g_timezone_offset, g_mqtt_port, g_soc_source_mode, alarm_flags, historyIdx;
+    g_timezone_offset, g_mqtt_port, g_soc_source_mode, alarm_flags;
 unsigned long g_auto_balance_last_ts;
 float g_runtime_cvl, g_cvl_voltage, g_runtime_proto_ccl_cap, g_runtime_proto_dcl_cap,
     g_maint_target_v, g_charge_amps, g_discharge_amps, g_safe_volt, g_safe_cell,
     g_tc_min, g_tc_max, g_td_min, g_td_max, g_safe_drift;
-int16_t powerHistory[HISTORY_LEN];
 bool g_victron_enable = true, g_runtime_proto_uv_hit, g_maint_charge_mode,
     g_runtime_auto_balance_due, g_expert_mode, g_serial_debug, g_sd_spy, g_sd_enable,
     g_mqtt_enable, g_mqtt_full, g_ha_enable, g_auto_balance_enable, g_easy_mode,
@@ -71,6 +69,9 @@ String g_ntp_server = "pool.ntp.org", g_mqtt_server = "broker",
 #include "data_json_paths.h"
 
 int main() {
+  historyIdx = HISTORY_LEN - 1;
+  powerHistory[historyIdx] = 33600;
+  powerHistory[0] = -33600;
   handleData();
   g_mqtt_user = "ACME\\operator";
   handleData();

@@ -173,7 +173,7 @@ void mqttReconnect();
   String debug_log = ""; String debug_can_status = "Init";
   bool sd_ok = false; bool sd_error_flag = false;
   int g_theme_id = 0; String g_ntp_server = "pool.ntp.org"; int g_timezone_offset = 1;
-  int16_t powerHistory[HISTORY_LEN]; int historyIdx = 0; 
+  int32_t powerHistory[HISTORY_LEN]; int historyIdx = 0;
   struct DailyEnergy {
     int32_t day;
     float in[7];
@@ -1550,9 +1550,27 @@ void loadHistory() {
       daily_energy.out[i] = histStore.getFloat(("o" + String(i)).c_str(), 0);
     }
   }
-  size_t storedLen = histStore.getBytesLength("hdat");
-  if(histStore.isKey("hidx") && storedLen == sizeof(powerHistory)) { historyIdx = histStore.getInt("hidx", 0); histStore.getBytes("hdat", powerHistory, sizeof(powerHistory)); } 
-  else { for(int i=0; i<HISTORY_LEN; i++) powerHistory[i] = 0; }
+  const size_t storedLen = histStore.getBytesLength("hdat");
+  const size_t legacyLen = HISTORY_LEN * sizeof(int16_t);
+  const int storedIdx = histStore.getInt("hidx", -1);
+  bool graphLoaded = false;
+  if (storedIdx >= 0 && storedIdx < HISTORY_LEN &&
+      (storedLen == sizeof(powerHistory) || storedLen == legacyLen)) {
+    graphLoaded = histStore.getBytes("hdat", powerHistory, storedLen) == storedLen;
+    if (graphLoaded && storedLen == legacyLen) {
+      // Widen backwards so unread legacy samples are not overwritten.
+      const auto* legacy = reinterpret_cast<const unsigned char*>(powerHistory);
+      for (int i = HISTORY_LEN - 1; i >= 0; i--) {
+        int16_t sample;
+        memcpy(&sample, legacy + i * sizeof(sample), sizeof(sample));
+        powerHistory[i] = sample;
+      }
+    }
+  }
+  historyIdx = graphLoaded ? storedIdx : 0;
+  if (!graphLoaded) {
+    for (int i = 0; i < HISTORY_LEN; i++) powerHistory[i] = 0;
+  }
   histStore.end();
 }
 void saveHistory(bool includeGraph) {
@@ -1610,7 +1628,7 @@ void calculateEnergy() {
   energy_clock_valid = true;
   if (day != previous_day) saveHistory(false);
 }
-void updateHistory() { powerHistory[historyIdx] = (int16_t)victronData.totalPower; historyIdx++; if (historyIdx >= HISTORY_LEN) historyIdx = 0; }
+void updateHistory() { powerHistory[historyIdx] = (int32_t)victronData.totalPower; historyIdx++; if (historyIdx >= HISTORY_LEN) historyIdx = 0; }
 void initSD() {
   if (!g_sd_enable || !HAS_SD_CARD) return;
   SPI.begin(SD_SCLK, SD_MISO, SD_MOSI, SD_CS);
