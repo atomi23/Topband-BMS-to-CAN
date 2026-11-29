@@ -2559,6 +2559,7 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
             ctx.fillStyle = '#999'; ctx.textAlign='center'; let label = (i==0) ? T('today') : "-"+i; ctx.fillText(label, xBase + subBarW, h-5);
         }
     }
+    const packMarkup = new WeakMap();
     function update(){
       fetch('/data').then(r=>r.json()).then(d=>{
         if(d.config && d.config.cnt) svcSyncOptions(d.config.cnt);
@@ -2671,16 +2672,23 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
            }
            if(!el) {
                let cls = view==='list' ? 'list-item' : 'card draggable '+bGlow; let style = `margin-bottom:10px; ${view!=='list'?'padding:10px; border-top: 5px solid '+bCol+'; border-right: 5px solid '+bCol:''}`;
-               let h = `<div id="bms-${i}" class="${cls}" style="${style}" draggable="false"><div class="drag-handle">::: Drag BMS #${i} :::</div><div id="bms-h-${i}">${headHTML}</div> <div id="bms-b-${i}">${bodyHTML}</div></div>`;
+               let h = `<div id="bms-${i}" class="${cls}" style="${style}" draggable="false"><div class="drag-handle">::: Drag BMS #${i} :::</div><div id="bms-h-${i}"></div> <div id="bms-b-${i}"></div></div>`;
                con.insertAdjacentHTML('beforeend', h);
            } else {
                if(view!=='list' && th != "1" && th != "3" && th != "4" && th != "7") { el.className = 'card draggable ' + bGlow; el.style.borderTop = "5px solid " + bCol; el.style.borderRight = "5px solid " + bCol; el.style.borderLeft = "none"; } else { el.className = (view==='list' ? 'list-item' : 'card draggable'); el.style.borderTop = "none"; el.style.borderRight = "none"; }
                el.style.padding = view==='list' ? '0' : '10px';
-               document.getElementById('bms-h-'+i).innerHTML = headHTML;
-               let bEl = document.getElementById('bms-b-'+i);
+           }
+           const hEl = document.getElementById('bms-h-'+i);
+           if(packMarkup.get(hEl) !== headHTML) {
+               hEl.innerHTML = headHTML;
+               packMarkup.set(hEl, headHTML);
+           }
+           const bEl = document.getElementById('bms-b-'+i);
+           if(packMarkup.get(bEl) !== bodyHTML) {
                let dtl = bEl.querySelector('details'); let isOpen = dtl ? dtl.hasAttribute('open') : false;
                let isVis = false; if(view==='list') { let detDiv = bEl.querySelector('.b-det'); if(detDiv && detDiv.style.display!='none') isVis=true; }
                bEl.innerHTML = bodyHTML;
+               packMarkup.set(bEl, bodyHTML);
                if(isOpen && bEl.querySelector('details')) bEl.querySelector('details').setAttribute('open','');
                if(view==='list' && isVis && bEl.querySelector('.b-det')) bEl.querySelector('.b-det').style.display='block';
            }
