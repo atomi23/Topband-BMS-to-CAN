@@ -2187,7 +2187,10 @@ void handleSave() {
   if(server.hasArg("can_proto")) g_can_protocol = server.arg("can_proto").toInt(); 
   g_mqtt_enable = server.hasArg("mq_en"); g_victron_enable = server.hasArg("vic_en");
   g_mqtt_full = server.hasArg("mq_full"); g_ha_enable = server.hasArg("ha_en"); 
-  g_mqtt_server = server.arg("mq_ip"); g_mqtt_port = server.arg("mq_pt").toInt();
+  const String mqttServer = server.arg("mq_ip");
+  const int mqttPort = server.arg("mq_pt").toInt();
+  const bool mqttBrokerChanged = mqttServer != g_mqtt_server || mqttPort != g_mqtt_port;
+  g_mqtt_server = mqttServer; g_mqtt_port = mqttPort;
   g_mqtt_user = server.arg("mq_us");
   g_ntp_server = server.arg("ntp_svr"); g_timezone_offset = server.arg("tz_off").toInt();
   preferences.putInt("cnt", g_bms_count); preferences.putInt("cells", g_force_cell_count);
@@ -2204,12 +2207,16 @@ void handleSave() {
   preferences.putInt("t_mode", g_temp_mode); preferences.putFloat("s_drift", g_safe_drift);
   preferences.putBool("mq_en", g_mqtt_enable); preferences.putBool("mq_full", g_mqtt_full); preferences.putBool("vic_en", g_victron_enable); 
   preferences.putBool("ha_en", g_ha_enable); preferences.putInt("theme", g_theme_id); preferences.putInt("can_proto", g_can_protocol);
+  const bool clearMqttPass = server.hasArg("mq_pw_clear");
+  if (clearMqttPass || mqttBrokerChanged) {
+    g_mqtt_pass = "";
+    preferences.putString("mq_pw", g_mqtt_pass);
+  }
   preferences.putString("mq_ip", g_mqtt_server); preferences.putInt("mq_pt", g_mqtt_port);
   preferences.putString("mq_us", g_mqtt_user);
   const String mqttPass = server.arg("mq_pw");
-  const bool clearMqttPass = server.hasArg("mq_pw_clear");
-  if (clearMqttPass || mqttPass.length() > 0) {
-    g_mqtt_pass = clearMqttPass ? String() : mqttPass;
+  if (!clearMqttPass && mqttPass.length() > 0) {
+    g_mqtt_pass = mqttPass;
     preferences.putString("mq_pw", g_mqtt_pass);
   }
   preferences.putString("ntp", g_ntp_server); preferences.putInt("tz", g_timezone_offset);

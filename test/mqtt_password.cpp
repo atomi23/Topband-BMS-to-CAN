@@ -4,6 +4,8 @@
 
 #include "arduino_string.h"
 
+bool operator!=(const String &left, const String &right) { return left.bytes() != right.bytes(); }
+
 struct Argument : String {
   Argument(const String &value) : String(value) {}
   int toInt() const { return std::atoi(bytes().c_str()); }
@@ -51,18 +53,22 @@ String g_mqtt_server, g_mqtt_user, g_mqtt_pass, g_ntp_server;
 
 #include "save_handler.h"
 
-bool checkSave(const char *scenario, const char *posted, bool clear, const String &expected) {
+bool checkSave(const char *scenario, const char *posted, bool clear, const String &expected,
+               const char *host = "broker.test", const char *port = "1883") {
   const String existing = "fixture-pass";
   g_mqtt_pass = preferences.strings["mq_pw"] = existing;
+  g_mqtt_server = preferences.strings["mq_ip"] = "broker.test";
+  g_mqtt_port = preferences.ints["mq_pt"] = 1883;
   g_theme_id = preferences.ints["theme"] = 0;
-  server.args = {{"theme", "2"}, {"mq_en", "on"}, {"mq_ip", "broker.test"},
-                 {"mq_pt", "1883"}, {"mq_us", "fixture-user"}, {"mq_pw", posted}};
+  server.args = {{"theme", "2"}, {"mq_en", "on"}, {"mq_ip", host},
+                 {"mq_pt", port}, {"mq_us", "fixture-user"}, {"mq_pw", posted}};
   if (clear) server.args["mq_pw_clear"] = "on";
   server.status = 0;
   ESP.restarted = false;
   handleSave();
   const String saved = preferences.strings.at("mq_pw");
   const bool ok = saved.bytes() == expected.bytes() && g_mqtt_pass.bytes() == expected.bytes() &&
+                  preferences.strings.at("mq_ip").bytes() == host && preferences.ints.at("mq_pt") == std::atoi(port) &&
                   preferences.ints.at("theme") == 2 && preferences.ints.at("mq_en") == 1 &&
                   server.status == 303 && ESP.restarted;
   std::cout << (ok ? "PASS " : "FAIL ") << scenario << ": theme=" << preferences.ints.at("theme")
@@ -76,5 +82,9 @@ int main() {
   const bool keep = checkSave("theme-only save", "", false, "fixture-pass");
   const bool replace = checkSave("replace password", "new-fixture-pass", false, "new-fixture-pass");
   const bool clear = checkSave("explicitly clear password", "", true, "");
-  return !(keep && replace && clear);
+  const bool hostChange = checkSave("broker host change without password clears it", "", false, "", "other-broker.test");
+  const bool portChange = checkSave("broker port change without password clears it", "", false, "", "broker.test", "8883");
+  const bool brokerReplace = checkSave("broker change with a new password replaces it", "new-fixture-pass", false,
+                                       "new-fixture-pass", "other-broker.test", "8883");
+  return !(keep && replace && clear && hostChange && portChange && brokerReplace);
 }
