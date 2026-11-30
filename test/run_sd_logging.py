@@ -79,7 +79,9 @@ def check(source, build):
         ("defaults", [False, False], "AUS", ""),
         ("Raw Spy only", [False, True], "OK", ""),
         ("mount failure", [True, False], "KEINE KARTE", "KEINE KARTE"),
-        ("write failure", [True, False], "SD SCHREIBFEHLER", "SD SCHREIBFEHLER"),
+        ("complete write", [True, False], "OK", ""),
+        ("short write", [True, False], "SD SCHREIBFEHLER", "SD SCHREIBFEHLER"),
+        ("file open failure", [True, False], "SD SCHREIBFEHLER", "SD SCHREIBFEHLER"),
     ]
     for (name, checked, expected_status, expected_error), snapshot in zip(states, result["snapshots"]):
         want = {

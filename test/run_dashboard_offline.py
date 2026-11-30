@@ -86,6 +86,9 @@ def firmware_data(text, build, partial=False, sd_cases=False):
         re.search(r"^void initSD\(\) \{.*?^}", text, re.M | re.S).group(),
         re.search(r"^void writeLogToSD\(\) \{.*?^}", text, re.M | re.S).group(),
     ]
+    append = re.search(r"^void appendSDLine\(.*?^}", text, re.M | re.S)
+    if append:
+        parts.insert(-1, append.group())
     (build / "dashboard_data_paths.h").write_text("\n".join(parts) + "\n")
     binary = build / "dashboard_data"
     subprocess.run(["c++", "-std=c++11", "-Wall", "-Wextra", "-Werror", "-Wno-parentheses",

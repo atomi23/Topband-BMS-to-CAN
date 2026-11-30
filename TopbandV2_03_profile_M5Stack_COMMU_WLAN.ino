@@ -12,6 +12,7 @@
 #include <Preferences.h>
 #include <SD.h>
 #include <SPI.h>
+#include <stdarg.h>
 #include <sys/time.h>
 
 // ==========================================
@@ -1161,15 +1162,34 @@ void configModeCallback(WiFiManager *myWiFiManager) {
   Serial.println("AP Mode Active");
   setLed(255, 0, 0); // ROT
 }
+
+void appendSDLine(const char *path, const char *format, ...) {
+  File f = SD.open(path, FILE_APPEND);
+  if (!f) {
+    sd_error_flag = true;
+    return;
+  }
+  va_list args;
+  va_start(args, format);
+  char *line;
+  int length = vasprintf(&line, format, args);
+  va_end(args);
+  if (length < 0) {
+    sd_error_flag = true;
+  } else {
+    size_t size = static_cast<size_t>(length);
+    if (f.write(reinterpret_cast<const uint8_t *>(line), size) != size) sd_error_flag = true;
+    free(line);
+  }
+  f.close();
+}
 #endif
 
 void parseTopband(String raw, int addr) {
   #ifdef MODE_SMART_WIFI
     if(g_serial_debug) { Serial.print("RX BMS "); Serial.print(addr); Serial.print(": "); Serial.println(raw); }
     if(g_sd_spy && sd_ok) {
-        File f = SD.open("/spy.txt", FILE_APPEND);
-        if (!f || !f.printf("[%s] BMS%d: %s\n", getTimeStr().c_str(), addr, raw.c_str())) sd_error_flag = true;
-        if (f) f.close();
+        appendSDLine("/spy.txt", "[%s] BMS%d: %s\n", getTimeStr().c_str(), addr, raw.c_str());
     }
   #endif
   if (raw.length() < 20) { addToLog("Err: Short Frame", true); return; }
@@ -1646,9 +1666,7 @@ void initSD() {
 }
 void writeLogToSD() {
   if (!g_sd_enable || !sd_ok) return;
-  File f = SD.open("/log.csv", FILE_APPEND);
-  if (!f || !f.printf("%s;%.1f;%.0f;%.1f\n", getTimeStr().c_str(), victronData.avgSOC, victronData.totalPower, victronData.totalCurrent)) sd_error_flag = true;
-  if (f) f.close();
+  appendSDLine("/log.csv", "%s;%.1f;%.0f;%.1f\n", getTimeStr().c_str(), victronData.avgSOC, victronData.totalPower, victronData.totalCurrent);
 }
 void handleSDDownload() { if(!server.hasArg("file")) { server.send(400, "text/plain", "Bad Request"); return; } String path = server.arg("file"); if (!sd_ok || !SD.exists(path)) { server.send(404, "text/plain", "File Not Found"); return; } File f = SD.open(path); if (f) { server.streamFile(f, "application/octet-stream"); f.close(); } }
 void handleSpyDownload() { if (!sd_ok) { server.send(404, "text/plain", "No SD"); return; } File f = SD.open("/spy.txt"); if (f) { server.streamFile(f, "text/plain"); f.close(); } else server.send(404, "text/plain", "No Spy Log"); }

@@ -1,4 +1,5 @@
 #include <cmath>
+#include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
@@ -19,8 +20,16 @@ void addToLog(String, bool) {}
 const int FILE_APPEND = 1;
 struct File {
   bool writable;
+  bool shortWrite;
   explicit operator bool() const { return writable; }
-  size_t printf(const char *, ...) { return 1; }
+  size_t write(const uint8_t *, size_t size) { return shortWrite && size > 0 ? size - 1 : size; }
+  size_t printf(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    int length = vsnprintf(nullptr, 0, format, args);
+    va_end(args);
+    return length > 0 ? write(nullptr, static_cast<size_t>(length)) : 0;
+  }
   void close() {}
 };
 struct {
@@ -30,8 +39,9 @@ struct {
   int mounts = 0;
   bool cardPresent = true;
   bool writable = true;
+  bool shortWrite = false;
   bool begin(int) { ++mounts; return cardPresent; }
-  File open(const char *, int) { return {writable}; }
+  File open(const char *, int) { return {writable, shortWrite}; }
 } SD;
 
 struct {
@@ -79,8 +89,14 @@ int main(int argc, char **argv) {
     initSD();
     handleData();
     SD.cardPresent = true;
-    SD.writable = false;
     initSD();
+    writeLogToSD();
+    handleData();
+    SD.shortWrite = true;
+    writeLogToSD();
+    handleData();
+    sd_error_flag = false;
+    SD.writable = false;
     writeLogToSD();
     handleData();
     std::cout << SD.mounts << '\n';
