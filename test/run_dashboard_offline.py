@@ -74,19 +74,24 @@ setTimeout(() => {
 </script>"""
 
 
-def firmware_data(text, build, partial=False):
+def firmware_data(text, build, partial=False, sd_cases=False):
     parts = [
+        re.search(r"^#define BOARD_\w+", text, re.M).group(),
+        re.search(r"^#if defined\(BOARD_LILYGO\).*?^#endif", text, re.M | re.S).group(),
         re.search(r"^const char \*FW_VERSION = .*;$", text, re.M).group(),
         re.search(r"^  struct DailyEnergy \{.*?^  \} daily_energy = [^\n]*;$", text, re.M | re.S).group(),
         re.search(r"^String jsonEscape\(.*?^}", text, re.M | re.S).group(),
         re.search(r"^void handleData\(\) \{.*?^}", text, re.M | re.S).group(),
         re.search(r"^void updateHistory\(\) .*", text, re.M).group(),
+        re.search(r"^void initSD\(\) \{.*?^}", text, re.M | re.S).group(),
+        re.search(r"^void writeLogToSD\(\) \{.*?^}", text, re.M | re.S).group(),
     ]
     (build / "dashboard_data_paths.h").write_text("\n".join(parts) + "\n")
     binary = build / "dashboard_data"
     subprocess.run(["c++", "-std=c++11", "-Wall", "-Wextra", "-Werror", "-Wno-parentheses",
                     "-I", str(build), str(root / "test/dashboard_data.cpp"), "-o", str(binary)], check=True)
-    return subprocess.check_output([str(binary)] + (["partial"] if partial else []), text=True)
+    args = ["sd"] if sd_cases else ["partial"] if partial else []
+    return subprocess.check_output([str(binary), *args], text=True)
 
 
 def dashboard_html(text):
