@@ -1651,84 +1651,54 @@ void handleSDDownload() { if(!server.hasArg("file")) { server.send(400, "text/pl
 void handleSpyDownload() { if (!sd_ok) { server.send(404, "text/plain", "No SD"); return; } File f = SD.open("/spy.txt"); if (f) { server.streamFile(f, "text/plain"); f.close(); } else server.send(404, "text/plain", "No Spy Log"); }
 void handleSDList() { if(!sd_ok) { server.send(200, "application/json", "[]"); return; } String out = "["; File root = SD.open("/"); File file = root.openNextFile(); bool first = true; while(file){ if(!first) out += ","; out += "{\"name\":\"" + String(file.name()) + "\",\"size\":" + String(file.size()) + "}"; first = false; file = root.openNextFile(); } out += "]"; server.send(200, "application/json", out); }
 void handleSDDelete() { if(!sd_ok) { server.send(500, "text/plain", "No SD"); return; } if(server.hasArg("file")) { String f = server.arg("file"); if(SD.exists(f)) { SD.remove(f); server.send(200, "text/plain", "Deleted"); } else server.send(404, "text/plain", "Not Found"); } else if(server.hasArg("all")) { File root = SD.open("/"); File file = root.openNextFile(); while(file){ String n = file.name(); file = root.openNextFile(); SD.remove("/"+n); } server.send(200, "text/plain", "Wiped"); } else server.send(400, "text/plain", "Bad Args"); }
-bool sendHaDiscovery() {
+static bool publishHaDiscovery(bool clear) {
     if(!mqtt.connected()) return false;
     bool ok = true;
-    String dev = "\"dev\":{\"ids\":\"vic_gw_1\",\"name\":\"Topband Gateway\",\"mdl\":\"V" + String(FW_VERSION) + "\",\"mf\":\"DIY\"}";
-    String av = "";
-    String p1 = "{\"name\":\"SOC\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.soc}}\",\"unit_of_meas\":\"%\",\"dev_cla\":\"battery\",\"uniq_id\":\"vic_soc\"," + dev + "}";
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/soc/config", p1.c_str(), true);
-    String p2 = "{\"name\":\"Power\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.p}}\",\"unit_of_meas\":\"W\",\"dev_cla\":\"power\",\"uniq_id\":\"vic_p\"," + dev + "}";
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/p/config", p2.c_str(), true);
-    String p3 = "{\"name\":\"Voltage\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.v}}\",\"unit_of_meas\":\"V\",\"dev_cla\":\"voltage\",\"uniq_id\":\"vic_v\"," + dev + "}";
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/v/config", p3.c_str(), true);
-    String p4 = "{\"name\":\"Current\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.i}}\",\"unit_of_meas\":\"A\",\"dev_cla\":\"current\",\"uniq_id\":\"vic_i\"," + dev + "}";
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/i/config", p4.c_str(), true);
+    String dev;
+    if (!clear) dev = "\"dev\":{\"ids\":\"vic_gw_1\",\"name\":\"Topband Gateway\",\"mdl\":\"V" + String(FW_VERSION) + "\",\"mf\":\"DIY\"}";
+    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/soc/config",
+        clear ? "" : ("{\"name\":\"SOC\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.soc}}\",\"unit_of_meas\":\"%\",\"dev_cla\":\"battery\",\"uniq_id\":\"vic_soc\"," + dev + "}").c_str(), true);
+    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/p/config",
+        clear ? "" : ("{\"name\":\"Power\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.p}}\",\"unit_of_meas\":\"W\",\"dev_cla\":\"power\",\"uniq_id\":\"vic_p\"," + dev + "}").c_str(), true);
+    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/v/config",
+        clear ? "" : ("{\"name\":\"Voltage\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.v}}\",\"unit_of_meas\":\"V\",\"dev_cla\":\"voltage\",\"uniq_id\":\"vic_v\"," + dev + "}").c_str(), true);
+    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/i/config",
+        clear ? "" : ("{\"name\":\"Current\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.i}}\",\"unit_of_meas\":\"A\",\"dev_cla\":\"current\",\"uniq_id\":\"vic_i\"," + dev + "}").c_str(), true);
 
-    String p5 = "{\"name\":\"Active BMS\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.active}}\",\"unit_of_meas\":\"packs\",\"icon\":\"mdi:battery-multiple\",\"uniq_id\":\"vic_active\"," + dev + "}";
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/active/config", p5.c_str(), true);
-    String p6 = "{\"name\":\"Max Charge Current\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.max_chg}}\",\"unit_of_meas\":\"A\",\"dev_cla\":\"current\",\"uniq_id\":\"vic_max_chg\"," + dev + "}";
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/max_chg/config", p6.c_str(), true);
-    String p7 = "{\"name\":\"Max Discharge Current\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.max_dis}}\",\"unit_of_meas\":\"A\",\"dev_cla\":\"current\",\"uniq_id\":\"vic_max_dis\"," + dev + "}";
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/max_dis/config", p7.c_str(), true);
-    String p8 = "{\"name\":\"Alarm\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.alarm}}\",\"icon\":\"mdi:alert\",\"uniq_id\":\"vic_alarm\"," + dev + "}";
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/alarm/config", p8.c_str(), true);
+    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/active/config",
+        clear ? "" : ("{\"name\":\"Active BMS\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.active}}\",\"unit_of_meas\":\"packs\",\"icon\":\"mdi:battery-multiple\",\"uniq_id\":\"vic_active\"," + dev + "}").c_str(), true);
+    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/max_chg/config",
+        clear ? "" : ("{\"name\":\"Max Charge Current\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.max_chg}}\",\"unit_of_meas\":\"A\",\"dev_cla\":\"current\",\"uniq_id\":\"vic_max_chg\"," + dev + "}").c_str(), true);
+    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/max_dis/config",
+        clear ? "" : ("{\"name\":\"Max Discharge Current\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.max_dis}}\",\"unit_of_meas\":\"A\",\"dev_cla\":\"current\",\"uniq_id\":\"vic_max_dis\"," + dev + "}").c_str(), true);
+    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/alarm/config",
+        clear ? "" : ("{\"name\":\"Alarm\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.alarm}}\",\"icon\":\"mdi:alert\",\"uniq_id\":\"vic_alarm\"," + dev + "}").c_str(), true);
 
     for (int i = 0; i < MAX_BMS; i++) {
       String idx = String(i);
-      String t_soc = "homeassistant/sensor/vic_gw_1/bms" + idx + "_soc/config";
-      String t_v = "homeassistant/sensor/vic_gw_1/bms" + idx + "_v/config";
-      String t_i = "homeassistant/sensor/vic_gw_1/bms" + idx + "_i/config";
-      String t_min = "homeassistant/sensor/vic_gw_1/bms" + idx + "_min_cell/config";
-      String t_max = "homeassistant/sensor/vic_gw_1/bms" + idx + "_max_cell/config";
-      String t_on = "homeassistant/binary_sensor/vic_gw_1/bms" + idx + "_online/config";
-
-      if (g_mqtt_full && i < g_bms_count) {
-        String s_soc = "{\"name\":\"BMS " + idx + " SOC\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.bms[" + idx + "].soc | default(none)}}\",\"unit_of_meas\":\"%\",\"dev_cla\":\"battery\",\"uniq_id\":\"vic_bms" + idx + "_soc\"," + dev + "}";
-        String s_v = "{\"name\":\"BMS " + idx + " Voltage\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.bms[" + idx + "].pack_v | default(none)}}\",\"unit_of_meas\":\"V\",\"dev_cla\":\"voltage\",\"uniq_id\":\"vic_bms" + idx + "_v\"," + dev + "}";
-        String s_i = "{\"name\":\"BMS " + idx + " Current\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.bms[" + idx + "].current | default(none)}}\",\"unit_of_meas\":\"A\",\"dev_cla\":\"current\",\"uniq_id\":\"vic_bms" + idx + "_i\"," + dev + "}";
-        String s_min = "{\"name\":\"BMS " + idx + " Min Cell\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.bms[" + idx + "].min_cell | default(none)}}\",\"unit_of_meas\":\"V\",\"dev_cla\":\"voltage\",\"uniq_id\":\"vic_bms" + idx + "_min_cell\"," + dev + "}";
-        String s_max = "{\"name\":\"BMS " + idx + " Max Cell\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.bms[" + idx + "].max_cell | default(none)}}\",\"unit_of_meas\":\"V\",\"dev_cla\":\"voltage\",\"uniq_id\":\"vic_bms" + idx + "_max_cell\"," + dev + "}";
-        String s_on = "{\"name\":\"BMS " + idx + " Online\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{ 'ON' if (value_json.bms[" + idx + "].online | default(false)) else 'OFF' }}\",\"pl_on\":\"ON\",\"pl_off\":\"OFF\",\"dev_cla\":\"connectivity\",\"uniq_id\":\"vic_bms" + idx + "_online\"," + dev + "}";
-        ok &= mqtt.publish(t_soc.c_str(), s_soc.c_str(), true);
-        ok &= mqtt.publish(t_v.c_str(), s_v.c_str(), true);
-        ok &= mqtt.publish(t_i.c_str(), s_i.c_str(), true);
-        ok &= mqtt.publish(t_min.c_str(), s_min.c_str(), true);
-        ok &= mqtt.publish(t_max.c_str(), s_max.c_str(), true);
-        ok &= mqtt.publish(t_on.c_str(), s_on.c_str(), true);
-      } else {
-        ok &= mqtt.publish(t_soc.c_str(), "", true);
-        ok &= mqtt.publish(t_v.c_str(), "", true);
-        ok &= mqtt.publish(t_i.c_str(), "", true);
-        ok &= mqtt.publish(t_min.c_str(), "", true);
-        ok &= mqtt.publish(t_max.c_str(), "", true);
-        ok &= mqtt.publish(t_on.c_str(), "", true);
-      }
+      const bool publishPack = !clear && g_mqtt_full && i < g_bms_count;
+      ok &= mqtt.publish(("homeassistant/sensor/vic_gw_1/bms" + idx + "_soc/config").c_str(),
+          publishPack ? ("{\"name\":\"BMS " + idx + " SOC\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.bms[" + idx + "].soc | default(none)}}\",\"unit_of_meas\":\"%\",\"dev_cla\":\"battery\",\"uniq_id\":\"vic_bms" + idx + "_soc\"," + dev + "}").c_str() : "", true);
+      ok &= mqtt.publish(("homeassistant/sensor/vic_gw_1/bms" + idx + "_v/config").c_str(),
+          publishPack ? ("{\"name\":\"BMS " + idx + " Voltage\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.bms[" + idx + "].pack_v | default(none)}}\",\"unit_of_meas\":\"V\",\"dev_cla\":\"voltage\",\"uniq_id\":\"vic_bms" + idx + "_v\"," + dev + "}").c_str() : "", true);
+      ok &= mqtt.publish(("homeassistant/sensor/vic_gw_1/bms" + idx + "_i/config").c_str(),
+          publishPack ? ("{\"name\":\"BMS " + idx + " Current\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.bms[" + idx + "].current | default(none)}}\",\"unit_of_meas\":\"A\",\"dev_cla\":\"current\",\"uniq_id\":\"vic_bms" + idx + "_i\"," + dev + "}").c_str() : "", true);
+      ok &= mqtt.publish(("homeassistant/sensor/vic_gw_1/bms" + idx + "_min_cell/config").c_str(),
+          publishPack ? ("{\"name\":\"BMS " + idx + " Min Cell\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.bms[" + idx + "].min_cell | default(none)}}\",\"unit_of_meas\":\"V\",\"dev_cla\":\"voltage\",\"uniq_id\":\"vic_bms" + idx + "_min_cell\"," + dev + "}").c_str() : "", true);
+      ok &= mqtt.publish(("homeassistant/sensor/vic_gw_1/bms" + idx + "_max_cell/config").c_str(),
+          publishPack ? ("{\"name\":\"BMS " + idx + " Max Cell\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{value_json.bms[" + idx + "].max_cell | default(none)}}\",\"unit_of_meas\":\"V\",\"dev_cla\":\"voltage\",\"uniq_id\":\"vic_bms" + idx + "_max_cell\"," + dev + "}").c_str() : "", true);
+      ok &= mqtt.publish(("homeassistant/binary_sensor/vic_gw_1/bms" + idx + "_online/config").c_str(),
+          publishPack ? ("{\"name\":\"BMS " + idx + " Online\",\"stat_t\":\"victron/data\",\"val_tpl\":\"{{ 'ON' if (value_json.bms[" + idx + "].online | default(false)) else 'OFF' }}\",\"pl_on\":\"ON\",\"pl_off\":\"OFF\",\"dev_cla\":\"connectivity\",\"uniq_id\":\"vic_bms" + idx + "_online\"," + dev + "}").c_str() : "", true);
     }
     return ok;
 }
 
+bool sendHaDiscovery() {
+    return publishHaDiscovery(false);
+}
+
 bool clearHaDiscovery() {
-    if(!mqtt.connected()) return false;
-    bool ok = true;
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/soc/config", "", true);
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/p/config", "", true);
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/v/config", "", true);
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/i/config", "", true);
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/active/config", "", true);
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/max_chg/config", "", true);
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/max_dis/config", "", true);
-    ok &= mqtt.publish("homeassistant/sensor/vic_gw_1/alarm/config", "", true);
-    for (int i = 0; i < MAX_BMS; i++) {
-      String idx = String(i);
-      ok &= mqtt.publish(("homeassistant/sensor/vic_gw_1/bms" + idx + "_soc/config").c_str(), "", true);
-      ok &= mqtt.publish(("homeassistant/sensor/vic_gw_1/bms" + idx + "_v/config").c_str(), "", true);
-      ok &= mqtt.publish(("homeassistant/sensor/vic_gw_1/bms" + idx + "_i/config").c_str(), "", true);
-      ok &= mqtt.publish(("homeassistant/sensor/vic_gw_1/bms" + idx + "_min_cell/config").c_str(), "", true);
-      ok &= mqtt.publish(("homeassistant/sensor/vic_gw_1/bms" + idx + "_max_cell/config").c_str(), "", true);
-      ok &= mqtt.publish(("homeassistant/binary_sensor/vic_gw_1/bms" + idx + "_online/config").c_str(), "", true);
-    }
-    return ok;
+    return publishHaDiscovery(true);
 }
 
 void handleHaDiscoverySend() {

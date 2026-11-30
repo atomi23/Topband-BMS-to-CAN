@@ -29,5 +29,6 @@ class String {
       pos += to.size();
     }
   }
+  const char *c_str() const { return value.c_str(); }
   const std::string &bytes() const { return value; }
 };
