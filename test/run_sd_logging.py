@@ -17,6 +17,7 @@ const errors = [];
 addEventListener('error', e => errors.push(String(e.message)));
 addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
 window.fetch = url => Promise.resolve({
+  ok: true,
   json: () => Promise.resolve(url === '/data' ? payload : []),
 });
 addEventListener('DOMContentLoaded', () => {
