@@ -1,4 +1,5 @@
 #include <cmath>
+#include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
@@ -13,6 +14,35 @@ struct {
 bool readLocalTime(struct tm *) { return false; }
 bool getLocalTime(struct tm *t) { return readLocalTime(t); }
 unsigned long millis() { return 0; }
+std::string getTimeStr() { return "00:00:00"; }
+void addToLog(String, bool) {}
+
+const int FILE_APPEND = 1;
+struct File {
+  bool writable;
+  bool shortWrite;
+  explicit operator bool() const { return writable; }
+  size_t write(const uint8_t *, size_t size) { return shortWrite && size > 0 ? size - 1 : size; }
+  size_t printf(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    int length = vsnprintf(nullptr, 0, format, args);
+    va_end(args);
+    return length > 0 ? write(nullptr, static_cast<size_t>(length)) : 0;
+  }
+  void close() {}
+};
+struct {
+  void begin(int, int, int, int) {}
+} SPI;
+struct {
+  int mounts = 0;
+  bool cardPresent = true;
+  bool writable = true;
+  bool shortWrite = false;
+  bool begin(int) { ++mounts; return cardPresent; }
+  File open(const char *, int) { return {writable, shortWrite}; }
+} SD;
 
 struct {
   int activePacks = 1;
@@ -29,7 +59,6 @@ struct {
 } bms[2];
 
 const int HISTORY_LEN = 960;
-const bool HAS_SD_CARD = true;
 int g_bms_count = 2, g_force_cell_count, g_temp_mode, g_can_protocol, g_theme_id,
     g_timezone_offset, g_mqtt_port, g_soc_source_mode, alarm_flags, historyIdx;
 unsigned long g_auto_balance_last_ts;
@@ -47,7 +76,32 @@ String g_ntp_server = "pool.ntp.org", g_mqtt_server = "broker",
 
 #include "dashboard_data_paths.h"
 
-int main(int argc, char **) {
+int main(int argc, char **argv) {
+  if (argc > 1 && std::string(argv[1]) == "sd") {
+    initSD();
+    handleData();
+    g_sd_spy = true;
+    initSD();
+    handleData();
+    g_sd_spy = false;
+    g_sd_enable = true;
+    SD.cardPresent = false;
+    initSD();
+    handleData();
+    SD.cardPresent = true;
+    initSD();
+    writeLogToSD();
+    handleData();
+    SD.shortWrite = true;
+    writeLogToSD();
+    handleData();
+    sd_error_flag = false;
+    SD.writable = false;
+    writeLogToSD();
+    handleData();
+    std::cout << SD.mounts << '\n';
+    return 0;
+  }
   bms[0].valid = false;
   bms[1].valid = true;
   for (int c = 0; c < 16; ++c) bms[1].cells[c] = 3.120f + (c % 4) * 0.005f;
