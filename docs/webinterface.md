@@ -10,6 +10,8 @@ Auf dieser Seite: [Dashboard](#dashboard) · [Thermostat](#thermostat) · [Statu
 
 Die Screenshots stammen aus einem älteren V2.03-Stand. Im aktuellen `main` heißt die Prozent-Kachel **LADESTAND**; **KAPAZITAET** zeigt weiterhin die Kapazität in Ah. Der Browser-Tab (`Topband V2.03`) und die Dashboard-Überschrift (`Topband V2.03 Master`) werden aus `FW_VERSION` gebildet.
 
+Das Dashboard fragt alle zwei Sekunden neue Daten über `/data` ab. Sobald eine Abfrage fehlschlägt, erscheint oben der Warnhinweis **Keine Live-Daten** mit orangefarbenem Rand. Die zuletzt angezeigten Messwerte und Statusanzeigen bleiben sichtbar, werden aber abgedimmt. **Veraltete Werte · Letzter Stand: HH:MM:SS** zeigt die Uhrzeit der letzten erfolgreichen Aktualisierung. Waren noch keine Daten verfügbar, steht dort stattdessen **Noch keine Messwerte empfangen.** Sobald die Abfrage wieder gelingt, verschwindet der Hinweis und die Anzeigen werden aktualisiert.
+
 | Dashboard | BMS-Details |
 |---|---|
 | ![Dashboard](screenshots/v203_dashboard.png) | ![BMS-Zellen](screenshots/v203_bms_detail.png) |
