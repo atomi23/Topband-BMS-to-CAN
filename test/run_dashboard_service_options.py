@@ -56,6 +56,7 @@ PROBE = """<script>
   }
 
   window.fetch = url => Promise.resolve({
+    ok: true,
     json: () => {
       if (String(url) !== '/data') return Promise.resolve({});
       const poll = requests++;

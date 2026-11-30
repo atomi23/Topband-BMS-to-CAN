@@ -47,6 +47,7 @@ CanvasRenderingContext2D.prototype.fillText = function (label) {
 };
 const __data = %s;
 window.fetch = url => Promise.resolve({
+  ok: true,
   json: () => Promise.resolve(String(url).startsWith('/data') ? JSON.parse(JSON.stringify(__data)) : {}),
   text: () => Promise.resolve(''),
 });
@@ -71,6 +72,51 @@ setTimeout(() => {
   __capture('list');
   document.body.setAttribute('data-probe', JSON.stringify({views: __views, errors: __errors}));
 }, 3500);
+</script>"""
+
+STALE_PROBE = """<script>
+const readings = %s;
+const snapshots = [];
+const errors = [];
+const responses = [503, 200, 503, 'network', 'bad JSON', 200];
+addEventListener('error', e => errors.push(String(e.message)));
+addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
+let polls = 0;
+function capture() {
+  return {
+    warning: !document.getElementById('dataWarning').hidden,
+    title: document.getElementById('dataWarningTitle').textContent,
+    detail: document.getElementById('dataWarningDetail').textContent,
+    dimmed: Number(getComputedStyle(document.getElementById('mainGrid')).opacity) < 1,
+    power: document.getElementById('t-pwr').innerText
+  };
+}
+window.fetch = url => {
+  if (url !== '/data') return Promise.resolve({ok: true, text: () => Promise.resolve('')});
+  const poll = polls++;
+  const status = responses[poll];
+  setTimeout(() => {
+    snapshots.push(capture());
+    if (poll === 4) {
+      toggleLang();
+      snapshots.push(capture());
+    }
+    if (poll === responses.length - 1) {
+      document.body.dataset.probe = JSON.stringify({snapshots, errors});
+    }
+  }, 0);
+  if (status === 'network') return Promise.reject(new TypeError('Failed to fetch'));
+  return Promise.resolve({
+    ok: status !== 503,
+    status,
+    json: () => Promise.resolve().then(() => {
+      if (status === 'bad JSON') return JSON.parse('{invalid');
+      const data = structuredClone(readings);
+      if (poll === responses.length - 1) data.victron.total_power = 230;
+      return data;
+    })
+  });
+};
 </script>"""
 
 
@@ -104,14 +150,35 @@ def dashboard_html(text):
     return html.replace("%FW_TITLE%", "Topband")
 
 
-def browser_probe(page, html, data):
-    page.write_text(html.replace("<head>", "<head>" + PROBE % data, 1))
+def browser_probe(page, html, data, probe=PROBE, budget=5000):
+    page.write_text(html.replace("<head>", "<head>" + probe % data, 1))
     dom = subprocess.check_output([chrome, "--headless=new", "--no-sandbox", "--disable-gpu",
                                    "--window-size=1440,900",
-                                   f"--user-data-dir={page.parent / 'chrome'}", "--virtual-time-budget=5000",
+                                   f"--user-data-dir={page.parent / 'chrome'}", f"--virtual-time-budget={budget}",
                                    "--dump-dom", page.as_uri()], text=True, stderr=subprocess.DEVNULL,
                                   env={**os.environ, "TZ": "UTC"})
     return json.loads(re.search(r'data-probe="([^"]*)"', dom).group(1).replace("&quot;", '"').replace("&amp;", "&"))
+
+
+def stale_failures(probe):
+    empty, live, http, network, malformed, english, recovered = probe["snapshots"]
+    failures = [f"stale probe script error: {error}" for error in probe["errors"]]
+    if not (empty["warning"] and empty["dimmed"] and empty["power"] == "-- W"
+            and empty["detail"] == "Noch keine Messwerte empfangen."):
+        failures.append(f"first poll failed: expected warning without a timestamp, got {empty}")
+    if live["warning"] or live["dimmed"] or live["power"] != "1500 W":
+        failures.append(f"first successful poll: expected live 1500 W without a warning, got {live}")
+    for cause, state in (("503", http), ("network error", network), ("malformed JSON", malformed)):
+        if not (state["warning"] and state["dimmed"] and state["power"] == "1500 W"
+                and state["title"] == "Keine Live-Daten" and state["detail"] == http["detail"]
+                and re.fullmatch(r"Veraltete Werte · Letzter Stand: \d{2}:\d{2}:\d{2}", state["detail"])):
+            failures.append(f"{cause}: expected stale 1500 W and unchanged last update, got {state}")
+    if not (english["warning"] and english["dimmed"] and english["title"] == "No live data"
+            and english["detail"] == "Stale values · Last updated: " + http["detail"][-8:]):
+        failures.append(f"language switch while stale: expected translated warning, got {english}")
+    if recovered["warning"] or recovered["dimmed"] or recovered["power"] != "230 W":
+        failures.append(f"recovery: expected live 230 W without a warning, got {recovered}")
+    return failures
 
 
 def check(source, build):
@@ -148,10 +215,12 @@ def check(source, build):
     result = partial_probe["views"]["grid"]
     if not result["strokes"] or result["traceLines"] != 2:
         failures.append(f"fresh boot: expected a trace joining 3 measured samples, got {result['traceLines']} line segments")
+    failures.extend(stale_failures(browser_probe(page, html, data, STALE_PROBE, 13000)))
     if failures:
         print(f"FAIL {source.name}: " + "; ".join(failures))
         return False
     print(f"PASS {source.name}: grid/list pack cards, relative then clock labels, fresh history draws only measured samples")
+    print(f"PASS {source.name}: empty state, HTTP/network/JSON failures hold the last reading and timestamp, translated warning, recovery")
     return True
 
 
