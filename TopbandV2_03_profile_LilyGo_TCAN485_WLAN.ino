@@ -1201,16 +1201,16 @@ void parseTopband(String raw, int addr) {
   if (g_force_cell_count > 0) cells = g_force_cell_count;
   if (cells > 32) cells = 32;
   if (cells < 0) cells = 0;
-  g_detected_cells = cells;
+  BMSData sample = bms[addr];
   float vSum = 0, minV = 99, maxV = 0; int minI = 0, maxI = 0;
   for (int i = 0; i < cells; i++) {
     if (p + 1 >= blen) return;
-    float v = get_u16(b, p) / 1000.0; bms[addr].cells[i] = v;
+    float v = get_u16(b, p) / 1000.0; sample.cells[i] = v;
     if (v > 0.1) { vSum += v; if (v < minV) { minV = v; minI = i + 1; } if (v > maxV) { maxV = v; maxI = i + 1; } }
     p += 2;
   }
-  bms[addr].cell_count = cells; bms[addr].minCellV = minV; bms[addr].maxCellV = maxV;
-  bms[addr].minCellIdx = minI; bms[addr].maxCellIdx = maxI; bms[addr].avgCellV = (cells > 0) ? vSum / cells : 0;
+  sample.cell_count = cells; sample.minCellV = minV; sample.maxCellV = maxV;
+  sample.minCellIdx = minI; sample.maxCellIdx = maxI; sample.avgCellV = (cells > 0) ? vSum / cells : 0;
   if (p < blen) {
     int t_cnt = b[p++]; if (t_cnt > 8) t_cnt = 8;
     float max_t = -99, sum_t = 0;
@@ -1218,13 +1218,13 @@ void parseTopband(String raw, int addr) {
     for (; samples < t_cnt && p + 1 < blen; samples++, p += 2) {
       float t = (get_u16(b, p) - 2731) / 10.0;
       if (t < -50 || t > 150) t = 25.0;
-      bms[addr].temps[samples] = t;
+      sample.temps[samples] = t;
       if (t > max_t) max_t = t;
       sum_t += t;
     }
-    bms[addr].temp_count = samples;
-    bms[addr].maxTemp = max_t;
-    bms[addr].avgTemp = samples > 0 ? sum_t / samples : max_t;
+    sample.temp_count = samples;
+    sample.maxTemp = max_t;
+    sample.avgTemp = samples > 0 ? sum_t / samples : max_t;
   }
   if (p + 10 < blen) {
     float cur = get_s16(b, p) * 0.01; p += 2; float volt = get_u16(b, p) * 0.01; p += 2; float rem = get_u16(b, p) * 0.01; p += 3; float full = get_u16(b, p) * 0.01; p += 2;
@@ -1259,11 +1259,13 @@ void parseTopband(String raw, int addr) {
       if (abs(new_soc - bms[addr].soc) > 20) { addToLog("Spike Filter: SOC jump BMS" + String(addr), true); return; }
     }
 
-    bms[addr].current = cur; bms[addr].voltage = volt; bms[addr].rem_ah = rem; bms[addr].full_ah = full;
-    bms[addr].soc = new_soc;
-    bms[addr].soh = new_soh;
+    sample.current = cur; sample.voltage = volt; sample.rem_ah = rem; sample.full_ah = full;
+    sample.soc = new_soc;
+    sample.soh = new_soh;
   }
-  bms[addr].valid = true; bms[addr].last_seen = millis();
+  sample.valid = true; sample.last_seen = millis();
+  bms[addr] = sample;
+  g_detected_cells = cells;
 }
 
 float calcFactor(float t, float min, float max) {
