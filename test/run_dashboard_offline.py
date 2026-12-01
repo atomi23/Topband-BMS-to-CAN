@@ -130,6 +130,7 @@ def firmware_data(text, build, partial=False, sd_cases=False):
         re.search(r"^void handleData\(\) \{.*?^}", text, re.M | re.S).group(),
         re.search(r"^void updateHistory\(\) .*", text, re.M).group(),
         re.search(r"^void initSD\(\) \{.*?^}", text, re.M | re.S).group(),
+        *re.findall(r"^static constexpr char sdLogPath\[\] = .+;", text, re.M),
         re.search(r"^void writeLogToSD\(\) \{.*?^}", text, re.M | re.S).group(),
     ]
     append = re.search(r"^void appendSDLine\(.*?^}", text, re.M | re.S)
