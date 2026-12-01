@@ -10,7 +10,9 @@ On this page: [Dashboard](#dashboard) · [Thermostat](#thermostat) · [Status LE
 
 These screenshots are from an earlier V2.03 build. On current `main`, the percentage tile is labeled **STATE OF CHARGE** in English; **CAPACITY** still shows capacity in Ah. The browser tab (`Topband V2.03`) and dashboard heading (`Topband V2.03 Master`) are generated from `FW_VERSION`.
 
-The dashboard requests fresh data from `/data` every two seconds. As soon as a request fails, a **No live data** banner with an orange border appears at the top. The last displayed readings and status indicators stay visible but are dimmed. **Stale values · Last updated: HH:MM:SS** shows the time of the last successful update. If no data has arrived yet, the banner says **No readings received yet.** When a request succeeds again, the warning disappears and the dashboard updates.
+The dashboard attempts to fetch fresh data from `/data` every two seconds. It skips further polls while a request is in progress. If the full response has not arrived after five seconds, the browser aborts the request.
+
+On a timeout or any other error, a **No live data** banner with an orange border appears at the top. The last displayed readings and status indicators stay visible but are dimmed. **Stale values · Last updated: HH:MM:SS** shows the time of the last successful update. If no data has arrived yet, the banner says **No readings received yet.** When a request succeeds again, the warning disappears and the dashboard updates.
 
 | Dashboard | BMS Detail |
 |---|---|
