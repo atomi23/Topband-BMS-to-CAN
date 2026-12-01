@@ -2657,7 +2657,8 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
     }
     const packMarkup = new WeakMap();
     let lastDataUpdate = null;
-    let dataPoll = 0, settledDataPoll = 0;
+    const DATA_TIMEOUT_MS = 5000;
+    let dataRequestPending = false;
     function updateDataWarning(){
       document.getElementById('dataWarningTitle').textContent = lang==='de' ? 'Keine Live-Daten' : 'No live data';
       document.getElementById('dataWarningDetail').textContent = lastDataUpdate
@@ -2666,13 +2667,14 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
         : (lang==='de' ? 'Noch keine Messwerte empfangen.' : 'No readings received yet.');
     }
     function update(){
-      const poll = ++dataPoll;
-      fetch('/data', {cache:'no-store'}).then(r=>{
+      if(dataRequestPending) return;
+      dataRequestPending = true;
+      const ctrl = new AbortController();
+      const timeout = setTimeout(()=>ctrl.abort(), DATA_TIMEOUT_MS);
+      fetch('/data', {cache:'no-store', signal:ctrl.signal}).then(r=>{
         if(!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       }).then(d=>{
-        if(poll < settledDataPoll) return;
-        settledDataPoll = poll;
         if(d.config && d.config.cnt) svcSyncOptions(d.config.cnt);
         beautifyServicePanel();
         document.getElementById('t-soc').innerText=d.victron.avg_soc.toFixed(1)+'%';
@@ -2810,12 +2812,13 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
         delete document.body.dataset.stale;
         document.getElementById('dataWarning').hidden = true;
       }).catch(()=>{
-        if(poll < settledDataPoll) return;
-        settledDataPoll = poll;
         if(document.body.hasAttribute('data-stale')) return;
         document.body.dataset.stale = '';
         document.getElementById('dataWarning').hidden = false;
         updateDataWarning();
+      }).finally(()=>{
+        clearTimeout(timeout);
+        dataRequestPending = false;
       });
     }
     function toggleView(){ view=(view==='grid'?'list':'grid'); document.getElementById('btnView').innerText=(view==='grid'?'LIST':'GRID'); const m=document.getElementById('mainGrid'); if(view==='list'){ m.style.display='flex'; m.style.flexDirection='column'; } else { m.style.display='grid'; } document.getElementById('bmsCon').innerHTML=''; update(); }
