@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+import json
+import pathlib
+import sys
+import tempfile
+
+from run_dashboard_offline import browser_probe, dashboard_html, firmware_data, sources
+
+
+PROBE = """<script>
+const readings = %s;
+Object.assign(readings.config, {cnt: 5, vic_en: true, mq_en: true});
+const {config, ...withoutConfig} = readings;
+const {promise, resolve} = Promise.withResolvers();
+let response = promise;
+window.fetch = url => url === '/data' ? response : Promise.resolve({
+    ok: true, json: async () => [], text: async () => '',
+});
+
+const nextTask = () => new Promise(resolve => setTimeout(resolve, 0));
+addEventListener('DOMContentLoaded', async () => {
+  const save = document.getElementById('l-save');
+  const form = save.form;
+  document.getElementById('l-set').parentElement.open = true;
+  const submissions = [];
+  const snapshots = {};
+  document.addEventListener('submit', e => {
+    if (e.target !== form || e.defaultPrevented) return;
+    e.preventDefault();  // Capture the real form submission without leaving the test page.
+    const fields = new FormData(form);
+    submissions.push({cnt: fields.get('cnt'), can: fields.has('vic_en'), mqtt: fields.has('mq_en')});
+  });
+  function attempt(stage, submitForm = false) {
+    const before = submissions.length;
+    if (submitForm) form.requestSubmit();
+    else save.click();
+    snapshots[stage] = {disabled: save.disabled, submissions: submissions.slice(before)};
+  }
+  const ok = data => Promise.resolve({ok: true, json: async () => data});
+  const unavailable = {ok: false, status: 503};
+  async function poll(nextResponse) {
+    response = nextResponse;
+    update();
+    await nextTask();
+  }
+
+  attempt('initial');
+  update();
+  attempt('pending');
+  form.elements.cnt.value = '3';
+  attempt('programmatic', true);
+  resolve(unavailable);
+  await nextTask();
+  attempt('failed');
+  await poll(ok(withoutConfig));
+  attempt('missing_config');
+  await poll(ok({ ...withoutConfig, config: {} }));
+  attempt('empty_config');
+  await poll(ok(readings));
+  attempt('loaded');
+  form.elements.cnt.value = '4';
+  await poll(Promise.resolve(unavailable));
+  attempt('later_failure');
+  await poll(ok(readings));
+  attempt('recovered_with_edit');
+  document.body.dataset.probe = JSON.stringify(snapshots);
+});
+</script>"""
+
+
+def check(source, build):
+    text = source.read_text()
+    snapshots = browser_probe(build / "settings.html", dashboard_html(text),
+                              firmware_data(text, build), PROBE)
+    expected = {stage: {"disabled": True, "submissions": []} for stage in
+                ("initial", "pending", "programmatic", "failed", "missing_config", "empty_config")}
+    for stage, count in (("loaded", "5"), ("later_failure", "4"), ("recovered_with_edit", "4")):
+        expected[stage] = {
+            "disabled": False, "submissions": [{"cnt": count, "can": True, "mqtt": True}],
+        }
+    failures = [f"{stage}: expected {state}, got {snapshots.get(stage)}"
+                for stage, state in expected.items() if snapshots.get(stage) != state]
+    if failures:
+        print(f"FAIL {source.name}: " + "; ".join(failures))
+        return False
+    print(f"PASS {source.name}: blocks early saves, submits loaded values, preserves edits across poll failures")
+    return True
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="dashboard-settings-save-") as directory:
+        sys.exit(not all([check(source, pathlib.Path(directory)) for source in sources]))
