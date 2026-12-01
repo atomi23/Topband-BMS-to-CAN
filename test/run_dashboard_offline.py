@@ -119,6 +119,48 @@ window.fetch = url => {
 };
 </script>"""
 
+# /data stalls from the second poll on and recovers 8 s later: a hung poll must not stack
+# further requests, must surface the stale warning, and must not block recovery.
+HUNG_PROBE = """<script>
+const readings = %s;
+const errors = [];
+addEventListener('error', e => errors.push(String(e.message)));
+addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
+let polls = 0, pending = 0, maxPending = 0, aborted = 0, hungAt = null, hung = null, recovered = null;
+function capture() {
+  return {
+    pending,
+    warning: !document.getElementById('dataWarning').hidden,
+    dimmed: Number(getComputedStyle(document.getElementById('mainGrid')).opacity) < 1,
+    power: document.getElementById('t-pwr').innerText
+  };
+}
+window.fetch = (url, options = {}) => {
+  if (url !== '/data') return Promise.resolve({ok: true, text: () => Promise.resolve('')});
+  const poll = polls++;
+  const now = performance.now();
+  if (poll === 1) {
+    hungAt = now;
+    setTimeout(() => { hung = capture(); }, 7000);
+  }
+  if (hungAt === null || now >= hungAt + 8000) {
+    if (hungAt !== null) setTimeout(() => { recovered = recovered || capture(); }, 0);
+    const data = structuredClone(readings);
+    if (hungAt !== null) data.victron.total_power = 230;
+    return Promise.resolve({ok: true, status: 200, json: () => Promise.resolve(data)});
+  }
+  maxPending = Math.max(maxPending, ++pending);
+  return new Promise((resolve, reject) => options.signal?.addEventListener('abort', () => {
+    pending--;
+    aborted++;
+    reject(new DOMException('The operation was aborted.', 'AbortError'));
+  }));
+};
+setTimeout(() => {
+  document.body.dataset.probe = JSON.stringify({maxPending, aborted, hung, recovered, final: capture(), errors});
+}, 19000);
+</script>"""
+
 
 def firmware_data(text, build, partial=False, sd_cases=False):
     parts = [
@@ -181,6 +223,21 @@ def stale_failures(probe):
     return failures
 
 
+def hung_failures(probe):
+    failures = [f"hung probe script error: {error}" for error in probe["errors"]]
+    if probe["maxPending"] != 1:
+        failures.append(f"stalled /data: expected 1 request in flight, got {probe['maxPending']} overlapping")
+    hung = probe["hung"]
+    if not (hung and hung["warning"] and hung["dimmed"] and hung["power"] == "1500 W"):
+        failures.append(f"stalled /data: expected stale warning over the last 1500 W reading, got {hung}")
+    recovered = probe["recovered"]
+    if not (recovered and not recovered["warning"] and recovered["power"] == "230 W"):
+        failures.append(f"stalled /data recovery: expected live 230 W without a warning, got {recovered}")
+    if probe["final"]["pending"]:
+        failures.append(f"stalled /data: {probe['final']['pending']} requests still hanging after recovery")
+    return failures
+
+
 def check(source, build):
     text = source.read_text()
     html = dashboard_html(text)
@@ -216,11 +273,13 @@ def check(source, build):
     if not result["strokes"] or result["traceLines"] != 2:
         failures.append(f"fresh boot: expected a trace joining 3 measured samples, got {result['traceLines']} line segments")
     failures.extend(stale_failures(browser_probe(page, html, data, STALE_PROBE, 13000)))
+    failures.extend(hung_failures(browser_probe(page, html, data, HUNG_PROBE, 20000)))
     if failures:
         print(f"FAIL {source.name}: " + "; ".join(failures))
         return False
     print(f"PASS {source.name}: grid/list pack cards, relative then clock labels, fresh history draws only measured samples")
     print(f"PASS {source.name}: empty state, HTTP/network/JSON failures hold the last reading and timestamp, translated warning, recovery")
+    print(f"PASS {source.name}: stalled /data keeps one request in flight, times out to the stale warning, recovers")
     return True
 
 
