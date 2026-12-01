@@ -1163,6 +1163,9 @@ void configModeCallback(WiFiManager *myWiFiManager) {
   setLed(255, 0, 0); // ROT
 }
 
+static constexpr char sdLogPath[] = "/log.csv";
+static constexpr char sdSpyPath[] = "/spy.txt";
+
 void appendSDLine(const char *path, const char *format, ...) {
   File f = SD.open(path, FILE_APPEND);
   if (!f) {
@@ -1189,7 +1192,7 @@ void parseTopband(String raw, int addr) {
   #ifdef MODE_SMART_WIFI
     if(g_serial_debug) { Serial.print("RX BMS "); Serial.print(addr); Serial.print(": "); Serial.println(raw); }
     if(g_sd_spy && sd_ok) {
-        appendSDLine("/spy.txt", "[%s] BMS%d: %s\n", getTimeStr().c_str(), addr, raw.c_str());
+        appendSDLine(sdSpyPath, "[%s] BMS%d: %s\n", getTimeStr().c_str(), addr, raw.c_str());
     }
   #endif
   if (raw.length() < 20) { addToLog("Err: Short Frame", true); return; }
@@ -1668,12 +1671,27 @@ void initSD() {
 }
 void writeLogToSD() {
   if (!g_sd_enable || !sd_ok) return;
-  appendSDLine("/log.csv", "%s;%.1f;%.0f;%.1f\n", getTimeStr().c_str(), victronData.avgSOC, victronData.totalPower, victronData.totalCurrent);
+  appendSDLine(sdLogPath, "%s;%.1f;%.0f;%.1f\n", getTimeStr().c_str(), victronData.avgSOC, victronData.totalPower, victronData.totalCurrent);
 }
 void handleSDDownload() { if(!server.hasArg("file")) { server.send(400, "text/plain", "Bad Request"); return; } String path = server.arg("file"); if (!sd_ok || !SD.exists(path)) { server.send(404, "text/plain", "File Not Found"); return; } File f = SD.open(path); if (f) { server.streamFile(f, "application/octet-stream"); f.close(); } }
-void handleSpyDownload() { if (!sd_ok) { server.send(404, "text/plain", "No SD"); return; } File f = SD.open("/spy.txt"); if (f) { server.streamFile(f, "text/plain"); f.close(); } else server.send(404, "text/plain", "No Spy Log"); }
+void handleSpyDownload() { if (!sd_ok) { server.send(404, "text/plain", "No SD"); return; } File f = SD.open(sdSpyPath); if (f) { server.streamFile(f, "text/plain"); f.close(); } else server.send(404, "text/plain", "No Spy Log"); }
 void handleSDList() { if(!sd_ok) { server.send(200, "application/json", "[]"); return; } String out = "["; File root = SD.open("/"); File file = root.openNextFile(); bool first = true; while(file){ if(!first) out += ","; out += "{\"name\":\"" + String(file.name()) + "\",\"size\":" + String(file.size()) + "}"; first = false; file = root.openNextFile(); } out += "]"; server.send(200, "application/json", out); }
-void handleSDDelete() { if(!sd_ok) { server.send(500, "text/plain", "No SD"); return; } if(server.hasArg("file")) { String f = server.arg("file"); if(SD.exists(f)) { SD.remove(f); server.send(200, "text/plain", "Deleted"); } else server.send(404, "text/plain", "Not Found"); } else if(server.hasArg("all")) { File root = SD.open("/"); File file = root.openNextFile(); while(file){ String n = file.name(); file = root.openNextFile(); SD.remove("/"+n); } server.send(200, "text/plain", "Wiped"); } else server.send(400, "text/plain", "Bad Args"); }
+void handleSDDelete() {
+  if (!sd_ok) { server.send(500, "text/plain", "No SD"); return; }
+  if (server.hasArg("file")) {
+    String f = server.arg("file");
+    if (SD.exists(f)) { SD.remove(f); server.send(200, "text/plain", "Deleted"); }
+    else server.send(404, "text/plain", "Not Found");
+  } else if (server.hasArg("all")) {
+    for (const char *path : {sdLogPath, sdSpyPath}) {
+      File file = SD.open(path);
+      if (!file || file.isDirectory()) continue;
+      file.close();
+      SD.remove(path);
+    }
+    server.send(200, "text/plain", "Wiped");
+  } else server.send(400, "text/plain", "Bad Args");
+}
 static bool publishHaDiscovery(bool clear) {
     if(!mqtt.connected()) return false;
     bool ok = true;
