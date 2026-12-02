@@ -161,6 +161,69 @@ setTimeout(() => {
 }, 19000);
 </script>"""
 
+# Toggling Grid/List while /data is failing must keep the last per-pack readings in the
+# newly selected layout without clearing the stale warning or last-updated timestamp.
+STALE_TOGGLE_PROBE = """<script>
+const readings = %s;
+const errors = [];
+addEventListener('error', e => errors.push(String(e.message)));
+addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
+let polls = 0;
+let mode = 'initial_fail';
+const states = {};
+function capture() {
+  const nodes = [...document.querySelectorAll('#bmsCon > [id^="bms-"]')];
+  return {
+    warning: !document.getElementById('dataWarning').hidden,
+    detail: document.getElementById('dataWarningDetail').textContent,
+    dimmed: Number(getComputedStyle(document.getElementById('mainGrid')).opacity) < 1,
+    btn: document.getElementById('btnView').innerText,
+    classes: nodes.map(el => el.className),
+    cards: nodes.map(el => el.innerText.replace(/\\s+/g, ' ').trim()),
+    power: document.getElementById('t-pwr').innerText,
+  };
+}
+window.fetch = url => {
+  if (url !== '/data') return Promise.resolve({ok: true, text: () => Promise.resolve('')});
+  const poll = polls++;
+  if (mode === 'initial_fail') {
+    mode = 'live';
+    return Promise.resolve({ok: false, status: 503, json: () => Promise.reject(new Error('503'))});
+  }
+  if (mode === 'live') {
+    mode = 'fail';
+    return Promise.resolve({ok: true, status: 200, json: () => Promise.resolve(structuredClone(readings))});
+  }
+  if (mode === 'fail') {
+    if (!states.staleGrid) {
+      setTimeout(() => {
+        states.staleGrid = capture();
+        document.getElementById('btnView').click();
+        setTimeout(() => {
+          states.staleList = capture();
+          document.getElementById('btnView').click();
+          setTimeout(() => {
+            states.staleBackToGrid = capture();
+            mode = 'recover';
+          }, 50);
+        }, 50);
+      }, 50);
+    }
+    return Promise.resolve({ok: false, status: 503, json: () => Promise.reject(new Error('503'))});
+  }
+  const data = structuredClone(readings);
+  data.victron.total_power = 230;
+  data.bms[1].soc = 82;
+  setTimeout(() => {
+    if (!states.recovered) {
+      states.recovered = capture();
+      document.body.dataset.probe = JSON.stringify({states, errors});
+    }
+  }, 50);
+  return Promise.resolve({ok: true, status: 200, json: () => Promise.resolve(data)});
+};
+</script>"""
+
 
 def firmware_data(text, build, partial=False, sd_cases=False):
     parts = [
@@ -239,6 +302,37 @@ def hung_failures(probe):
     return failures
 
 
+def stale_toggle_failures(probe):
+    failures = [f"stale toggle script error: {error}" for error in probe["errors"]]
+    states = probe["states"]
+    stale_grid = states.get("staleGrid")
+    stale_list = states.get("staleList")
+    stale_back = states.get("staleBackToGrid")
+    recovered = states.get("recovered")
+    if not (stale_grid and stale_list and stale_back and recovered):
+        return failures + [f"stale toggle: missing states {sorted(states)}"]
+    for name, state, expected_btn, expected_cls in (
+        ("stale grid", stale_grid, "LIST", "card"),
+        ("stale list after toggle", stale_list, "GRID", "list-item"),
+        ("stale grid after toggle back", stale_back, "LIST", "card"),
+    ):
+        if not (state["warning"] and state["dimmed"] and state["detail"] == stale_grid["detail"]):
+            failures.append(f"{name}: expected unchanged stale warning and dimmed UI, got {state}")
+        if state["btn"] != expected_btn:
+            failures.append(f"{name}: expected button {expected_btn!r}, got {state['btn']!r}")
+        if len(state["cards"]) != 2:
+            failures.append(f"{name}: expected 2 pack cards, got {len(state['cards'])} ({state['cards']})")
+        else:
+            if not all(expected_cls in cls.split() for cls in state["classes"]):
+                failures.append(f"{name}: expected {expected_cls!r} layout classes, got {state['classes']}")
+            if "OFF" not in state["cards"][0] or "80%" not in state["cards"][1]:
+                failures.append(f"{name}: expected offline #0 and 80% #1, got {state['cards']}")
+    if (recovered["warning"] or recovered["dimmed"] or recovered["power"] != "230 W"
+            or len(recovered["cards"]) != 2 or "82%" not in recovered["cards"][1]):
+        failures.append(f"stale toggle recovery: expected live 230 W and 82% #1, got {recovered}")
+    return failures
+
+
 def check(source, build):
     text = source.read_text()
     html = dashboard_html(text)
@@ -275,12 +369,14 @@ def check(source, build):
         failures.append(f"fresh boot: expected a trace joining 3 measured samples, got {result['traceLines']} line segments")
     failures.extend(stale_failures(browser_probe(page, html, data, STALE_PROBE, 13000)))
     failures.extend(hung_failures(browser_probe(page, html, data, HUNG_PROBE, 20000)))
+    failures.extend(stale_toggle_failures(browser_probe(page, html, data, STALE_TOGGLE_PROBE, 10000)))
     if failures:
         print(f"FAIL {source.name}: " + "; ".join(failures))
         return False
     print(f"PASS {source.name}: grid/list pack cards, relative then clock labels, fresh history draws only measured samples")
     print(f"PASS {source.name}: empty state, HTTP/network/JSON failures hold the last reading and timestamp, translated warning, recovery")
     print(f"PASS {source.name}: stalled /data keeps one request in flight, times out to the stale warning, recovers")
+    print(f"PASS {source.name}: Grid/List toggle while stale keeps cached pack cards and stale banner, then recovers")
     return True
 
 
