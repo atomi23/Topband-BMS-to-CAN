@@ -2661,6 +2661,7 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
         }
     }
     const packMarkup = new WeakMap();
+    let lastBms = null;
     let lastDataUpdate = null;
     const DATA_TIMEOUT_MS = 5000;
     let dataRequestPending = false;
@@ -2766,52 +2767,8 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
             setupWizardShown = true;
             showSetupWizardDialog();
         }
-        const con = document.getElementById('bmsCon');
-        d.bms.forEach((b,i)=>{
-           let el = document.getElementById('bms-'+i);
-           let bKey='IDLE', pc='p-blue'; let bGlow = 'glow-idle'; let bCol = 'transparent';
-           if(!b.online){bKey='OFF'; pc='p-red'; bGlow='glow-err'; bCol='#ef4444';}
-           else if(b.current>0.5){bKey='CHG'; pc='p-green'; bGlow='glow-chg'; bCol='#10b981';} 
-           else if(b.current<-0.5){bKey='DIS'; pc='p-orange'; bGlow='glow-dis'; bCol='#f59e0b';}
-           let stTxt = ST_TXT[lang][bKey];
-           let headHTML = '', bodyHTML = '';
-           if(!b.online) {
-               if(view==='list') headHTML = `<div class="list-head-grid bms-border" style="border-left: 5px solid ${bCol};"><div><span style="font-weight:bold; opacity:0.7;">#${i}</span></div><div style="font-size:1.2rem; font-weight:bold; color:${bCol}">--</div><div class="stat-row"><span style="opacity:0.7">${T('no_data')}</span></div><div><span class="pill ${pc}">${stTxt}</span></div></div>`;
-               else headHTML = `<div style="font-weight:bold; display:flex; justify-content:space-between;"><span>${T('bms')} #${i}</span> <span class="pill ${pc}">${stTxt}</span></div><div style="margin-top:5px; font-size:0.9rem; opacity:0.7;">${T('no_data')}</div>`;
-           } else {
-               let cg=''; b.cells.forEach(v=>{ cg+=`<div class="c-box ${v==b.min_cell?'c-min':''} ${v==b.max_cell?'c-max':''}">${v.toFixed(3)}</div>`; });
-               let tg=''; b.temps.forEach(t=>{ tg+=`<div class="c-box"><div class="c-lbl">${t.lbl}</div>${t.val.toFixed(1)}&deg;</div>`; });
-               let diff = (b.max_cell - b.min_cell).toFixed(3); let pwr = Math.round(b.pack_v * b.current);
-               if(view==='list') {
-                   headHTML = `<div class="list-head-grid bms-border" style="border-left: 5px solid ${bCol};" onclick="toggleDetails(this)"><div><span style="font-weight:bold; opacity:0.7;">#${i}</span></div><div style="font-size:1.2rem; font-weight:bold; color:${bCol}">${b.soc}%</div><div class="stat-row"><span>${b.pack_v.toFixed(2)}V</span> <span>${b.current.toFixed(1)}A</span> <span>${pwr}W</span><span style="opacity:0.7">SOH:${b.soh}%</span> <span style="opacity:0.7">T:${b.avg_temp.toFixed(1)}&deg;</span><span style="opacity:0.7">D:${diff}</span></div><div><span class="pill ${pc}">${stTxt}</span></div></div>`;
-               } else {
-                   headHTML = `<div style="font-weight:bold; display:flex; justify-content:space-between;"><span>${T('bms')} #${i}</span> <span class="pill ${pc}">${stTxt}</span></div><div style="margin-top:5px; font-size:0.9rem;">${b.soc}% | ${b.pack_v.toFixed(2)}V | ${b.current.toFixed(1)}A | ${pwr}W</div>`;
-               }
-               bodyHTML = `<div class="b-det" style="${view==='list'?'display:none; padding:10px; border-top:1px solid rgba(255,255,255,0.1);':''}"> <div class="sub-grid" style="margin-bottom:10px;"> <div class="box"><span>${T('diff')}:</span> ${diff} V</div> <div class="box"><span>${T('soh')}:</span> ${b.soh}%</div> </div> <details><summary>${T('cells')}</summary><div class="c-grid">${cg}</div></details> <div class="c-grid">${tg}</div> </div>`;
-           }
-           if(!el) {
-               let cls = view==='list' ? 'list-item' : 'card draggable '+bGlow; let style = `margin-bottom:10px; ${view!=='list'?'padding:10px; border-top: 5px solid '+bCol+'; border-right: 5px solid '+bCol:''}`;
-               let h = `<div id="bms-${i}" class="${cls}" style="${style}" draggable="false"><div class="drag-handle">::: Drag BMS #${i} :::</div><div id="bms-h-${i}"></div> <div id="bms-b-${i}"></div></div>`;
-               con.insertAdjacentHTML('beforeend', h);
-           } else {
-               if(view!=='list' && th != "1" && th != "3" && th != "4" && th != "7") { el.className = 'card draggable ' + bGlow; el.style.borderTop = "5px solid " + bCol; el.style.borderRight = "5px solid " + bCol; el.style.borderLeft = "none"; } else { el.className = (view==='list' ? 'list-item' : 'card draggable'); el.style.borderTop = "none"; el.style.borderRight = "none"; }
-               el.style.padding = view==='list' ? '0' : '10px';
-           }
-           const hEl = document.getElementById('bms-h-'+i);
-           if(packMarkup.get(hEl) !== headHTML) {
-               hEl.innerHTML = headHTML;
-               packMarkup.set(hEl, headHTML);
-           }
-           const bEl = document.getElementById('bms-b-'+i);
-           if(packMarkup.get(bEl) !== bodyHTML) {
-               let dtl = bEl.querySelector('details'); let isOpen = dtl ? dtl.hasAttribute('open') : false;
-               let isVis = false; if(view==='list') { let detDiv = bEl.querySelector('.b-det'); if(detDiv && detDiv.style.display!='none') isVis=true; }
-               bEl.innerHTML = bodyHTML;
-               packMarkup.set(bEl, bodyHTML);
-               if(isOpen && bEl.querySelector('details')) bEl.querySelector('details').setAttribute('open','');
-               if(view==='list' && isVis && bEl.querySelector('.b-det')) bEl.querySelector('.b-det').style.display='block';
-           }
-        });
+        lastBms = d.bms;
+        renderPacks(d.bms);
         if(chartMode === 'power') { drawChart(d.history, d.hist_ts); } else { if(d.days_in && d.days_out) drawBarChart(d.days_in, d.days_out); }
         lastDataUpdate = new Date();
         delete document.body.dataset.stale;
@@ -2826,7 +2783,61 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
         dataRequestPending = false;
       });
     }
-    function toggleView(){ view=(view==='grid'?'list':'grid'); document.getElementById('btnView').innerText=(view==='grid'?'LIST':'GRID'); const m=document.getElementById('mainGrid'); if(view==='list'){ m.style.display='flex'; m.style.flexDirection='column'; } else { m.style.display='grid'; } document.getElementById('bmsCon').innerHTML=''; update(); }
+    function renderPacks(packs){
+      if(!Array.isArray(packs)) return;
+      const con = document.getElementById('bmsCon');
+      const th = document.getElementById('i_theme').value;
+      packs.forEach((b,i)=>{
+         let el = document.getElementById('bms-'+i);
+         let bKey='IDLE', pc='p-blue'; let bGlow = 'glow-idle'; let bCol = 'transparent';
+         if(!b.online){bKey='OFF'; pc='p-red'; bGlow='glow-err'; bCol='#ef4444';}
+         else if(b.current>0.5){bKey='CHG'; pc='p-green'; bGlow='glow-chg'; bCol='#10b981';} 
+         else if(b.current<-0.5){bKey='DIS'; pc='p-orange'; bGlow='glow-dis'; bCol='#f59e0b';}
+         let stTxt = ST_TXT[lang][bKey];
+         let headHTML = '', bodyHTML = '';
+         if(!b.online) {
+             if(view==='list') headHTML = `<div class="list-head-grid bms-border" style="border-left: 5px solid ${bCol};"><div><span style="font-weight:bold; opacity:0.7;">#${i}</span></div><div style="font-size:1.2rem; font-weight:bold; color:${bCol}">--</div><div class="stat-row"><span style="opacity:0.7">${T('no_data')}</span></div><div><span class="pill ${pc}">${stTxt}</span></div></div>`;
+             else headHTML = `<div style="font-weight:bold; display:flex; justify-content:space-between;"><span>${T('bms')} #${i}</span> <span class="pill ${pc}">${stTxt}</span></div><div style="margin-top:5px; font-size:0.9rem; opacity:0.7;">${T('no_data')}</div>`;
+         } else {
+             let cg=''; b.cells.forEach(v=>{ cg+=`<div class="c-box ${v==b.min_cell?'c-min':''} ${v==b.max_cell?'c-max':''}">${v.toFixed(3)}</div>`; });
+             let tg=''; b.temps.forEach(t=>{ tg+=`<div class="c-box"><div class="c-lbl">${t.lbl}</div>${t.val.toFixed(1)}&deg;</div>`; });
+             let diff = (b.max_cell - b.min_cell).toFixed(3); let pwr = Math.round(b.pack_v * b.current);
+             if(view==='list') {
+                 headHTML = `<div class="list-head-grid bms-border" style="border-left: 5px solid ${bCol};" onclick="toggleDetails(this)"><div><span style="font-weight:bold; opacity:0.7;">#${i}</span></div><div style="font-size:1.2rem; font-weight:bold; color:${bCol}">${b.soc}%</div><div class="stat-row"><span>${b.pack_v.toFixed(2)}V</span> <span>${b.current.toFixed(1)}A</span> <span>${pwr}W</span><span style="opacity:0.7">SOH:${b.soh}%</span> <span style="opacity:0.7">T:${b.avg_temp.toFixed(1)}&deg;</span><span style="opacity:0.7">D:${diff}</span></div><div><span class="pill ${pc}">${stTxt}</span></div></div>`;
+             } else {
+                 headHTML = `<div style="font-weight:bold; display:flex; justify-content:space-between;"><span>${T('bms')} #${i}</span> <span class="pill ${pc}">${stTxt}</span></div><div style="margin-top:5px; font-size:0.9rem;">${b.soc}% | ${b.pack_v.toFixed(2)}V | ${b.current.toFixed(1)}A | ${pwr}W</div>`;
+             }
+             bodyHTML = `<div class="b-det" style="${view==='list'?'display:none; padding:10px; border-top:1px solid rgba(255,255,255,0.1);':''}"> <div class="sub-grid" style="margin-bottom:10px;"> <div class="box"><span>${T('diff')}:</span> ${diff} V</div> <div class="box"><span>${T('soh')}:</span> ${b.soh}%</div> </div> <details><summary>${T('cells')}</summary><div class="c-grid">${cg}</div></details> <div class="c-grid">${tg}</div> </div>`;
+         }
+         if(!el) {
+             let cls = view==='list' ? 'list-item' : 'card draggable '+bGlow; let style = `margin-bottom:10px; ${view!=='list'?'padding:10px; border-top: 5px solid '+bCol+'; border-right: 5px solid '+bCol:''}`;
+             let h = `<div id="bms-${i}" class="${cls}" style="${style}" draggable="false"><div class="drag-handle">::: Drag BMS #${i} :::</div><div id="bms-h-${i}"></div> <div id="bms-b-${i}"></div></div>`;
+             con.insertAdjacentHTML('beforeend', h);
+         } else {
+             if(view!=='list' && th != "1" && th != "3" && th != "4" && th != "7") { el.className = 'card draggable ' + bGlow; el.style.borderTop = "5px solid " + bCol; el.style.borderRight = "5px solid " + bCol; el.style.borderLeft = "none"; } else { el.className = (view==='list' ? 'list-item' : 'card draggable'); el.style.borderTop = "none"; el.style.borderRight = "none"; }
+             el.style.padding = view==='list' ? '0' : '10px';
+         }
+         const hEl = document.getElementById('bms-h-'+i);
+         if(packMarkup.get(hEl) !== headHTML) {
+             hEl.innerHTML = headHTML;
+             packMarkup.set(hEl, headHTML);
+         }
+         const bEl = document.getElementById('bms-b-'+i);
+         if(packMarkup.get(bEl) !== bodyHTML) {
+             let dtl = bEl.querySelector('details'); let isOpen = dtl ? dtl.hasAttribute('open') : false;
+             let isVis = false; if(view==='list') { let detDiv = bEl.querySelector('.b-det'); if(detDiv && detDiv.style.display!='none') isVis=true; }
+             bEl.innerHTML = bodyHTML;
+             packMarkup.set(bEl, bodyHTML);
+             if(isOpen && bEl.querySelector('details')) bEl.querySelector('details').setAttribute('open','');
+             if(view==='list' && isVis && bEl.querySelector('.b-det')) bEl.querySelector('.b-det').style.display='block';
+         }
+      });
+      for(const el of [...con.children]) {
+         const idx = Number(el.id.slice(4));
+         if(Number.isInteger(idx) && idx >= packs.length) el.remove();
+      }
+    }
+    function toggleView(){ view=(view==='grid'?'list':'grid'); document.getElementById('btnView').innerText=(view==='grid'?'LIST':'GRID'); const m=document.getElementById('mainGrid'); if(view==='list'){ m.style.display='flex'; m.style.flexDirection='column'; } else { m.style.display='grid'; } document.getElementById('bmsCon').innerHTML=''; if(lastBms) renderPacks(lastBms); update(); }
     setInterval(update, 2000); updateText(); updateClock();
   </script>
 </body>
