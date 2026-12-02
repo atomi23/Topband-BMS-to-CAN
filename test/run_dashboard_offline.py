@@ -65,7 +65,7 @@ setTimeout(() => {
   __strokes = 0;
   __traceLines = 0;
   __axis = [];
-  __data.ts = Date.UTC(2026, 10, 29, 18, 30) / 1000;
+  __data.ts = __data.hist_ts = Date.UTC(2026, 10, 29, 18, 30) / 1000;
   toggleView();
 }, 2500);
 setTimeout(() => {
@@ -170,7 +170,7 @@ def firmware_data(text, build, partial=False, sd_cases=False):
         re.search(r"^  struct DailyEnergy \{.*?^  \} daily_energy = [^\n]*;$", text, re.M | re.S).group(),
         re.search(r"^String jsonEscape\(.*?^}", text, re.M | re.S).group(),
         re.search(r"^void handleData\(\) \{.*?^}", text, re.M | re.S).group(),
-        re.search(r"^void updateHistory\(\) .*", text, re.M).group(),
+        re.search(r"^void updateHistory\(\) \{.*?^}", text, re.M | re.S).group(),
         re.search(r"^void initSD\(\) \{.*?^}", text, re.M | re.S).group(),
         *re.findall(r"^static constexpr char sdLogPath\[\] = .+;", text, re.M),
         re.search(r"^void writeLogToSD\(\) \{.*?^}", text, re.M | re.S).group(),

@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory(prefix="ntp-time-") as directory:
         *helpers,
         function("getTimeStr"),
         *(["#define DATED_ENERGY", energy_state.group()] if energy_state else legacy_energy_state),
-        re.search(r"^\s+int\d+_t powerHistory\[HISTORY_LEN\]; int historyIdx = 0;\n  int historyCount = 0;", text, re.M).group(),
+        re.search(r"^\s+int\d+_t powerHistory\[HISTORY_LEN\]; int historyIdx = 0;\n  int historyCount = 0;\n  unsigned long historyLastTs = 0;", text, re.M).group(),
         text[text.index("void loadHistory() {"):text.index("void updateHistory() {")],
         f"unsigned long dataTimestamp() {{\n{timestamp}\n  return ts;\n}}",
         f"void bootNetworkAndSettings() {{\n{boot}}}",

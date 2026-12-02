@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <map>
 #include <string>
 #include <vector>
@@ -51,6 +52,7 @@ struct {
 
 struct { float totalPower; } victronData;
 void addToLog(const char *, bool) {}
+bool readLocalTime(struct tm *, time_t) { return false; }
 
 #include "power_history_sketch.h"
 
