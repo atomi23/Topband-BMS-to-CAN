@@ -2832,6 +2832,10 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
              if(view==='list' && isVis && bEl.querySelector('.b-det')) bEl.querySelector('.b-det').style.display='block';
          }
       });
+      for(const el of [...con.children]) {
+         const idx = Number(el.id.slice(4));
+         if(Number.isInteger(idx) && idx >= packs.length) el.remove();
+      }
     }
     function toggleView(){ view=(view==='grid'?'list':'grid'); document.getElementById('btnView').innerText=(view==='grid'?'LIST':'GRID'); const m=document.getElementById('mainGrid'); if(view==='list'){ m.style.display='flex'; m.style.flexDirection='column'; } else { m.style.display='grid'; } document.getElementById('bmsCon').innerHTML=''; if(lastBms) renderPacks(lastBms); update(); }
     setInterval(update, 2000); updateText(); updateClock();

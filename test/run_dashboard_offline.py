@@ -214,9 +214,16 @@ window.fetch = url => {
   const data = structuredClone(readings);
   data.victron.total_power = 230;
   data.bms[1].soc = 82;
+  if (mode === 'recover') {
+    mode = 'shrink';
+    setTimeout(() => { states.recovered = capture(); }, 50);
+    return Promise.resolve({ok: true, status: 200, json: () => Promise.resolve(data)});
+  }
+  data.bms = [data.bms[0]];
+  data.config.cnt = 1;
   setTimeout(() => {
-    if (!states.recovered) {
-      states.recovered = capture();
+    if (!states.shrunk) {
+      states.shrunk = capture();
       document.body.dataset.probe = JSON.stringify({states, errors});
     }
   }, 50);
@@ -309,7 +316,8 @@ def stale_toggle_failures(probe):
     stale_list = states.get("staleList")
     stale_back = states.get("staleBackToGrid")
     recovered = states.get("recovered")
-    if not (stale_grid and stale_list and stale_back and recovered):
+    shrunk = states.get("shrunk")
+    if not (stale_grid and stale_list and stale_back and recovered and shrunk):
         return failures + [f"stale toggle: missing states {sorted(states)}"]
     for name, state, expected_btn, expected_cls in (
         ("stale grid", stale_grid, "LIST", "card"),
@@ -330,6 +338,8 @@ def stale_toggle_failures(probe):
     if (recovered["warning"] or recovered["dimmed"] or recovered["power"] != "230 W"
             or len(recovered["cards"]) != 2 or "82%" not in recovered["cards"][1]):
         failures.append(f"stale toggle recovery: expected live 230 W and 82% #1, got {recovered}")
+    if shrunk["warning"] or shrunk["dimmed"] or len(shrunk["cards"]) != 1:
+        failures.append(f"reduced pack count: expected 1 live pack card, got {shrunk}")
     return failures
 
 
@@ -369,7 +379,7 @@ def check(source, build):
         failures.append(f"fresh boot: expected a trace joining 3 measured samples, got {result['traceLines']} line segments")
     failures.extend(stale_failures(browser_probe(page, html, data, STALE_PROBE, 13000)))
     failures.extend(hung_failures(browser_probe(page, html, data, HUNG_PROBE, 20000)))
-    failures.extend(stale_toggle_failures(browser_probe(page, html, data, STALE_TOGGLE_PROBE, 10000)))
+    failures.extend(stale_toggle_failures(browser_probe(page, html, data, STALE_TOGGLE_PROBE, 13000)))
     if failures:
         print(f"FAIL {source.name}: " + "; ".join(failures))
         return False
