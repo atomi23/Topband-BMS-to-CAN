@@ -176,6 +176,7 @@ void mqttReconnect();
   int g_theme_id = 0; String g_ntp_server = "pool.ntp.org"; int g_timezone_offset = 1;
   int32_t powerHistory[HISTORY_LEN]; int historyIdx = 0;
   int historyCount = 0;
+  unsigned long historyLastTs = 0;
   struct DailyEnergy {
     int32_t day;
     float in[7];
@@ -1662,7 +1663,11 @@ void calculateEnergy() {
   energy_clock_valid = true;
   if (day != previous_day) saveHistory(false);
 }
-void updateHistory() { powerHistory[historyIdx] = (int32_t)victronData.totalPower; historyIdx++; if (historyIdx >= HISTORY_LEN) historyIdx = 0; if (historyCount < HISTORY_LEN) historyCount++; }
+void updateHistory() {
+  powerHistory[historyIdx] = (int32_t)victronData.totalPower; historyIdx++; if (historyIdx >= HISTORY_LEN) historyIdx = 0; if (historyCount < HISTORY_LEN) historyCount++;
+  struct tm t; const time_t now = time(nullptr);
+  historyLastTs = readLocalTime(&t, now) ? (unsigned long)now : 0;
+}
 void initSD() {
   if (!HAS_SD_CARD || (!g_sd_enable && !g_sd_spy)) return;
   SPI.begin(SD_SCLK, SD_MISO, SD_MOSI, SD_CS);
@@ -2278,7 +2283,7 @@ void handleData() {
   j += "\"easy\": " + String(g_easy_mode ? "true" : "false") + ", "; j += "\"setup_done\": " + String(g_setup_done ? "true" : "false") + ", ";
   j += "\"dummy\":0 }, ";
   struct tm t; unsigned long ts = 0; if(readLocalTime(&t)) { time_t t_now; time(&t_now); ts = (unsigned long)t_now; }
-  j += "\"ts\": " + String(ts) + ", "; j += "\"log\": \"" + jsonEscape(debug_log) + "\", ";
+  j += "\"ts\": " + String(ts) + ", "; j += "\"hist_ts\": " + String(historyLastTs) + ", "; j += "\"log\": \"" + jsonEscape(debug_log) + "\", ";
   if(!g_victron_enable) j += "\"can_status\": \"DISABLED\", \"can_error\": false, ";
   else j += "\"can_status\": \"" + jsonEscape(debug_can_status) + "\", \"can_error\": " + String(can_error_flag ? "true" : "false") + ", ";
   j += "\"sd_supported\": " + String(HAS_SD_CARD ? "true" : "false") + ", ";
@@ -2807,7 +2812,7 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
                if(view==='list' && isVis && bEl.querySelector('.b-det')) bEl.querySelector('.b-det').style.display='block';
            }
         });
-        if(chartMode === 'power') { drawChart(d.history, d.ts); } else { if(d.days_in && d.days_out) drawBarChart(d.days_in, d.days_out); }
+        if(chartMode === 'power') { drawChart(d.history, d.hist_ts); } else { if(d.days_in && d.days_out) drawBarChart(d.days_in, d.days_out); }
         lastDataUpdate = new Date();
         delete document.body.dataset.stale;
         document.getElementById('dataWarning').hidden = true;
