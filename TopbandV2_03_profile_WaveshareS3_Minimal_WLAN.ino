@@ -1451,8 +1451,9 @@ void calculateVictronData(bool completeSweep = true) {
     if(proto_under_v_hit) { alarm_flags |= 0x10; if(sys_error_msg == "OK") sys_error_msg = "ALARM: PACK UNDERVOLT"; }
     const bool hard_alarm = alarm_flags & (0x02 | 0x10 | 0x40);
     const bool charge_blocked = hard_alarm || factor_charge == 0.0f;
+    const float trickle_chg = min(safe_chg, count * 2.0f);
     if (!g_maint_charge_mode) {
-      if (victronData.avgSOC >= 99) safe_chg = count * 2.0;
+      if (victronData.avgSOC >= 99) safe_chg = trickle_chg;
       if (victronData.avgSOC == 100) safe_chg = 0.0;
     } else {
       float maint_target = g_maint_target_v;
@@ -1485,8 +1486,7 @@ void calculateVictronData(bool completeSweep = true) {
           if (g_auto_balance_last_ts == 0 || (now_ts > g_auto_balance_last_ts && (now_ts - g_auto_balance_last_ts) > window_s)) {
             g_runtime_auto_balance_due = true;
             if (!charge_blocked) {
-              float hold_chg = count * 2.0f;
-              if (safe_chg < hold_chg) safe_chg = hold_chg;
+              if (safe_chg < trickle_chg) safe_chg = trickle_chg;
               if (sys_error_msg == "OK") sys_error_msg = "INFO: AUTO BALANCE ACTIVE";
             }
           }
