@@ -1317,6 +1317,10 @@ void calculateVictronData(bool completeSweep = true) {
   bool proto_under_v_hit = false;
   int first_proto_idx = -1;
   int proto_count = 0;
+  const bool easy_mode = g_easy_mode && !g_expert_mode;
+  const float easy_cell_buffer_mv = 20.0f;
+  const float easy_temp_buffer = 2.0f;
+  float easy_tc_min = 5.0f, easy_tc_max = 50.0f, easy_td_min = -20.0f, easy_td_max = 60.0f;
   int count = 0; alarm_flags = 0; sys_error_msg = "OK";
   if (completeSweep) {
   #ifdef MODE_SIMPLE_CABLE
@@ -1355,8 +1359,22 @@ void calculateVictronData(bool completeSweep = true) {
         }
       }
       bool sp_fresh = (g_bms_sys_last_seen[i] > 0) && (millis() - g_bms_sys_last_seen[i] < 300000);
+      float safe_cell = g_safe_cell;
       if (sp_fresh) {
         if (first_proto_idx < 0) first_proto_idx = i;
+        if (easy_mode) {
+          float cell_limit = g_bms_sys_cell_high_v[i] - (easy_cell_buffer_mv / 1000.0f);
+          if (cell_limit < 3.2f) cell_limit = 3.2f;
+          if (cell_limit < safe_cell) safe_cell = cell_limit;
+          float tc_min = g_bms_sys_charge_low_t[i] + easy_temp_buffer;
+          float tc_max = g_bms_sys_charge_high_t[i] - easy_temp_buffer;
+          float td_min = g_bms_sys_discharge_low_t[i] + easy_temp_buffer;
+          float td_max = g_bms_sys_discharge_high_t[i] - easy_temp_buffer;
+          if (tc_min > easy_tc_min) easy_tc_min = tc_min;
+          if (tc_max < easy_tc_max) easy_tc_max = tc_max;
+          if (td_min > easy_td_min) easy_td_min = td_min;
+          if (td_max < easy_td_max) easy_td_max = td_max;
+        }
         if (g_bms_sys_charge_max_a[i] > 0.1f) proto_ccl_cap += g_bms_sys_charge_max_a[i];
         if (g_bms_sys_discharge_max_a[i] > 0.1f) proto_dcl_cap += g_bms_sys_discharge_max_a[i];
         int cells_for_cap = (bms[i].cell_count > 0) ? bms[i].cell_count : g_detected_cells;
@@ -1373,7 +1391,7 @@ void calculateVictronData(bool completeSweep = true) {
         proto_count++;
       }
       if(bms[i].voltage > g_safe_volt) { alarm_flags |= 0x02; sys_error_msg = "ALARM: PACK OVERVOLT"; }
-      if(bms[i].maxCellV > g_safe_cell) { alarm_flags |= 0x02; sys_error_msg = "ALARM: CELL OVERVOLT"; }
+      if(bms[i].maxCellV > safe_cell) { alarm_flags |= 0x02; sys_error_msg = "ALARM: CELL OVERVOLT"; }
       if (bms[i].maxTemp > maxT) maxT = bms[i].maxTemp;
       if (bms[i].maxTemp < minT) minT = bms[i].maxTemp;
       for (int t = 0; t < bms[i].temp_count; t++) {
@@ -1388,7 +1406,7 @@ void calculateVictronData(bool completeSweep = true) {
   }
   
   if (count > 0) {
-    if (completeSweep && g_easy_mode && !g_expert_mode && !g_easy_auto_applied && first_proto_idx >= 0) {
+    if (completeSweep && easy_mode && !g_easy_auto_applied && first_proto_idx >= 0) {
       TBSysParam sp;
       sp.cell_high_v = g_bms_sys_cell_high_v[first_proto_idx];
       sp.module_high_v = g_bms_sys_module_high_v[first_proto_idx];
@@ -1400,19 +1418,22 @@ void calculateVictronData(bool completeSweep = true) {
       sp.discharge_current_max_a = g_bms_sys_discharge_max_a[first_proto_idx];
 
       float n_safe_cell, n_safe_volt, n_tc_min, n_tc_max, n_td_min, n_td_max, n_chg_a, n_dis_a, n_cvl_v;
-      tbBuildAutoCfgSuggestion(sp, 20.0f, 0.30f, 2.0f, 10.0f,
+      tbBuildAutoCfgSuggestion(sp, easy_cell_buffer_mv, 0.30f, easy_temp_buffer, 10.0f,
                                n_safe_cell, n_safe_volt, n_tc_min, n_tc_max, n_td_min, n_td_max, n_chg_a, n_dis_a, n_cvl_v);
       g_safe_cell = n_safe_cell;
       g_safe_volt = n_safe_volt;
-      g_tc_min = n_tc_min;
-      g_tc_max = n_tc_max;
-      g_td_min = n_td_min;
-      g_td_max = n_td_max;
       g_charge_amps = n_chg_a;
       g_discharge_amps = n_dis_a;
       g_cvl_voltage = n_cvl_v;
       g_easy_auto_applied = true;
       addToLog("Easy Mode: Auto config applied from BMS system params", false);
+    }
+
+    if (easy_mode && g_easy_auto_applied && proto_count > 0) {
+      g_tc_min = easy_tc_min;
+      g_tc_max = easy_tc_max;
+      g_td_min = easy_td_min;
+      g_td_max = easy_td_max;
     }
 
     victronData.activePacks = count; victronData.totalCurrent = sumI; victronData.avgVoltage = sumV / count;
@@ -1421,7 +1442,7 @@ void calculateVictronData(bool completeSweep = true) {
     
     float eff_tc_min = getEffectiveChargeMinTemp();
     float eff_td_min = getEffectiveDischargeMinTemp();
-    if (g_temp_mode == 0) {
+    if (g_temp_mode == 0 || (easy_mode && g_easy_auto_applied)) {
       factor_charge = min(calcFactor(minT, eff_tc_min, g_tc_max), calcFactor(maxT, eff_tc_min, g_tc_max));
       factor_discharge = min(calcFactor(minT, eff_td_min, g_td_max), calcFactor(maxT, eff_td_min, g_td_max));
     } else {
@@ -1970,6 +1991,7 @@ void handleServiceAutoCfgApply() {
   tbBuildAutoCfgSuggestion(sp, buf_cell_mv, buf_pack_v, buf_temp_c, buf_curr_pct,
                            safe_cell, safe_volt, tc_min, tc_max, td_min, td_max, chg_a, dis_a, cvl_v);
 
+  g_easy_mode = false;
   g_expert_mode = true;
   g_safe_cell = safe_cell;
   g_safe_volt = safe_volt;
@@ -2184,7 +2206,6 @@ void handleSave() {
       if(server.hasArg("s_drift")) g_safe_drift = server.arg("s_drift").toFloat();
   }  // Datasheet defaults outside expert mode.
   if (!g_expert_mode) {
-    g_easy_mode = false;
     g_charge_amps = 30.0f;
     g_discharge_amps = 30.0f;
     g_cvl_voltage = 52.5f;
@@ -2263,7 +2284,7 @@ void handleData() {
   j += "\"config\": {"; j += "\"cnt\": " + String(g_bms_count) + ", "; j += "\"cells\": " + String(g_force_cell_count) + ", ";
   j += "\"chg\": " + String(g_charge_amps) + ", "; j += "\"dis\": " + String(g_discharge_amps) + ", ";
   j += "\"cvl\": " + String(g_cvl_voltage) + ", "; j += "\"exp\": " + String(g_expert_mode ? "true" : "false") + ", ";
-  j += "\"s_vol\": " + String(g_safe_volt) + ", "; j += "\"s_cel\": " + String(g_safe_cell) + ", ";
+  j += "\"s_vol\": " + String(g_safe_volt) + ", "; j += "\"s_cel\": " + String(g_safe_cell, 3) + ", ";
   j += "\"t_c_min\": " + String(g_tc_min) + ", "; j += "\"t_c_max\": " + String(g_tc_max) + ", ";
   j += "\"t_d_min\": " + String(g_td_min) + ", "; j += "\"t_d_max\": " + String(g_td_max) + ", ";
   j += "\"t_mode\": " + String(g_temp_mode) + ", "; j += "\"s_drift\": " + String(g_safe_drift) + ", ";
@@ -2342,7 +2363,7 @@ body[data-stale] :is(#mainGrid,#canErr,#sysErr,#safeErr,#v_chg,#v_dis,#v_t_chg,#
 <div class="sub-grid"><div class="box"><div class="lbl" id="l-mix">SOH / Temp</div><div id="t-mix">--</div></div><div class="box"><div class="lbl" id="l-cap">Capacity</div><div id="t-cap">--</div></div><div class="box"><div class="lbl" id="l-cnt">Active BMS</div><div id="t-cnt">--</div></div><div class="box"><div class="lbl" id="l-ein">Energy In</div><div id="e-in" style="color:#10b981;">--</div></div><div class="box"><div class="lbl" id="l-eout">Energy Out</div><div id="e-out" style="color:#f59e0b;">--</div></div></div>
 <details open><summary style="cursor:pointer;color:#94a3b8;" id="l-show">Graph</summary><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;"><span id="chartTitle" style="font-size:0.8rem;color:#aaa;">POWER (48h)</span><button class="btn" style="padding:2px 8px;font-size:0.7rem;" onclick="toggleChartMode()">48h / 7D</button></div><canvas id="chart"></canvas></details></div><div id="bmsCon" style="display:contents;"></div></div>
 <details class="card" style="margin-top:20px;"><summary id="l-set">Settings & Tools</summary><form id="settings-form" action="/save" method="POST" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
-<div style="grid-column:1/-1;font-weight:bold;margin-top:10px;" id="l-general">GENERAL</div><div><label class="field-lbl" id="l-bms_count">BMS Count</label><input type="number" name="cnt" id="i_cnt" class="inp-sm" min="1" max=")rawliteral" + String(MAX_BMS) + R"rawliteral("></div><div><label class="field-lbl" id="l-cell_cfg">Cells (0=Auto)</label><input type="number" name="cells" id="i_cells" class="inp-sm"></div><select name="theme" id="i_theme" style="grid-column:1/-1;"><option value="0">Modern Glass (Default)</option><option value="1">Retro Dark</option><option value="2">Simple High-Contrast</option><option value="3">Battery Live</option><option value="4">Cyberpunk HUD</option><option value="5">Soft UI</option><option value="6">Custom Dashboard</option><option value="7">Christmas</option></select><div><label class="field-lbl" id="l-ntp">NTP Server</label><input type="text" name="ntp_svr" id="i_ntp"></div><div><label class="field-lbl" id="l-tz">GMT Offset</label><input type="number" name="tz_off" id="i_tz" class="inp-sm"></div><div style="grid-column:1/-1;"><label class="check-lbl"><input type="checkbox" name="easy" id="i_easy"> <span id="l-easy">Easy Mode (Auto from BMS)</span></label></div><div><label class="field-lbl" id="l-soc-mode">SOC Source</label><select name="soc_mode" id="i_soc_mode" class="inp-sm"><option value="2" id="l-soc-hybrid">Hybrid (Default)</option><option value="1" id="l-soc-raw">Raw BMS</option><option value="0" id="l-soc-calc">Calculated</option></select></div><div><label class="field-lbl" id="l-maint-v">Maintenance Target (V)</label><input type="number" step="0.1" name="maint_v" id="i_maint_v" class="inp-sm"></div><div style="grid-column:1/-1;"><label class="check-lbl"><input type="checkbox" name="maint_en" id="i_maint_en"> <span id="l-maint-en">Maintenance Charge Mode</span></label></div><div style="grid-column:1/-1;"><label class="check-lbl"><input type="checkbox" name="ab_en" id="i_ab_en"> <span id="l-ab-en">Auto Balance Watchdog (30d)</span></label></div>
+<div style="grid-column:1/-1;font-weight:bold;margin-top:10px;" id="l-general">GENERAL</div><div><label class="field-lbl" id="l-bms_count">BMS Count</label><input type="number" name="cnt" id="i_cnt" class="inp-sm" min="1" max=")rawliteral" + String(MAX_BMS) + R"rawliteral("></div><div><label class="field-lbl" id="l-cell_cfg">Cells (0=Auto)</label><input type="number" name="cells" id="i_cells" class="inp-sm"></div><select name="theme" id="i_theme" style="grid-column:1/-1;"><option value="0">Modern Glass (Default)</option><option value="1">Retro Dark</option><option value="2">Simple High-Contrast</option><option value="3">Battery Live</option><option value="4">Cyberpunk HUD</option><option value="5">Soft UI</option><option value="6">Custom Dashboard</option><option value="7">Christmas</option></select><div><label class="field-lbl" id="l-ntp">NTP Server</label><input type="text" name="ntp_svr" id="i_ntp"></div><div><label class="field-lbl" id="l-tz">GMT Offset</label><input type="number" name="tz_off" id="i_tz" class="inp-sm"></div><div style="grid-column:1/-1;"><label class="check-lbl"><input type="checkbox" name="easy" id="i_easy" onchange="toggleEasy(this)"> <span id="l-easy">Easy Mode (Auto from BMS)</span></label></div><div><label class="field-lbl" id="l-soc-mode">SOC Source</label><select name="soc_mode" id="i_soc_mode" class="inp-sm"><option value="2" id="l-soc-hybrid">Hybrid (Default)</option><option value="1" id="l-soc-raw">Raw BMS</option><option value="0" id="l-soc-calc">Calculated</option></select></div><div><label class="field-lbl" id="l-maint-v">Maintenance Target (V)</label><input type="number" step="0.01" name="maint_v" id="i_maint_v" class="inp-sm"></div><div style="grid-column:1/-1;"><label class="check-lbl"><input type="checkbox" name="maint_en" id="i_maint_en"> <span id="l-maint-en">Maintenance Charge Mode</span></label></div><div style="grid-column:1/-1;"><label class="check-lbl"><input type="checkbox" name="ab_en" id="i_ab_en"> <span id="l-ab-en">Auto Balance Watchdog (30d)</span></label></div>
 <div style="grid-column:1/-1;font-weight:bold;margin-top:10px;" id="l-network">NETWORK</div><div style="grid-column:1/-1;display:flex;gap:15px;flex-wrap:wrap;"><label class="check-lbl"><input type="checkbox" name="vic_en" id="i_vic_en"> <span id="l-vic">Enable Victron/Pylon CAN</span></label><label class="check-lbl"><input type="checkbox" name="mq_en" id="i_mq_en"> <span id="l-mq">Enable MQTT</span></label><label class="check-lbl"><input type="checkbox" name="mq_full" id="i_mq_full"> <span id="l-mqfull">Full Data</span></label><label class="check-lbl"><input type="checkbox" name="ha_en" id="i_ha_en"> <span id="l-ha">HA Auto-Discovery</span></label></div><div style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn" id="l-ha-send" onclick="haDiscoverySend()">HA Discovery senden</button><button type="button" class="btn" id="l-ha-clear" onclick="haDiscoveryClear()">HA Discovery aufraeumen</button></div><select name="can_proto" id="i_can_proto" style="grid-column:1/-1;"><option value="0">Topband / Victron</option><option value="1">Pylontech Strict</option><option value="2">SMA Sunny Island</option></select><div><label class="field-lbl" id="l-mq-ip">MQTT Broker IP</label><input type="text" name="mq_ip" id="i_mq_ip"></div><div><label class="field-lbl" id="l-mq-port">Port</label><input type="number" name="mq_pt" id="i_mq_pt" class="inp-sm"></div><div><label class="field-lbl" id="l-mq-user">User</label><input type="text" name="mq_us" id="i_mq_us"></div><div><label class="field-lbl" id="l-mq-pass">Password</label><input type="password" name="mq_pw" id="i_mq_pw"></div>
 <div style="grid-column:1/-1;"><label class="check-lbl"><input type="checkbox" name="mq_pw_clear"> <span id="l-mq-pass-clear">Clear saved MQTT password</span></label></div>
 <div style="grid-column:1/-1;font-weight:bold;margin-top:10px;" id="l-logging">LOGGING</div><div style="grid-column:1/-1;display:flex;gap:15px;flex-wrap:wrap;"><label class="check-lbl"><input type="checkbox" name="sd_en" id="i_sd"> <span id="l-sd">Enable SD Logging</span></label><label class="check-lbl"><input type="checkbox" name="debug" id="i_debug"> <span id="l-debug">Enable Debug</span></label><label class="check-lbl" style="color:#ef4444;"><input type="checkbox" name="spy" id="i_spy"> <span id="l-spy">Enable Raw Spy</span></label></div><div id="sd_section" style="grid-column:1/-1;"><div style="font-size:0.8rem;color:#aaa;" id="sd_stat">Checking SD...</div><div id="sd_hint" style="font-size:0.75rem;color:#ef4444;margin-bottom:10px;">Format: FAT32 (Max 32GB)</div><table class="file-tbl" id="fileTable"></table><div style="margin-top:10px;"><button type="button" class="btn" style="background:#ef4444;" id="btn-wipe" onclick="if(confirm(T('confirm_wipe'))) fetch('/sd/clear?all=1').then(()=>location.reload())">WIPE SD</button></div></div>
@@ -2353,7 +2374,7 @@ body[data-stale] :is(#mainGrid,#canErr,#sysErr,#safeErr,#v_chg,#v_dis,#v_t_chg,#
 <div>Temp Charge: <span id="v_t_chg">--</span></div>
 <div>Temp Dischg: <span id="v_t_dis">--</span></div>
 </div></div>
-<label style="grid-column:1/-1;"><label class="check-lbl"><input type="checkbox" name="exp" id="chk_exp" onclick="toggleExp(this)"> <span id="l-exp">Enable Expert Mode</span></label></label><div id="exp_box" style="display:none;border:1px solid #f59e0b;padding:10px;border-radius:5px;background:rgba(245,158,11,0.1);margin-top:10px;"><div style="color:#f59e0b;font-size:0.8rem;">CURRENT LIMITS:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><label>Charge (A)</label><input type="number" step="0.1" name="chg" id="i_chg"><label>Discharge (A)</label><input type="number" step="0.1" name="dis" id="i_dis"><label>Charge (V)</label><input type="number" step="0.01" name="cvl" id="i_cvl"></div><div style="color:#ef4444;font-size:0.8rem;margin-top:10px;">THERMOSTAT CUTOFF (&deg;C):</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><div><label>Chg Min</label><input type="number" step="0.1" name="t_c_min" id="i_tcmin"></div><div><label>Chg Max</label><input type="number" step="0.1" name="t_c_max" id="i_tcmax"></div><div><label>Dis Min</label><input type="number" step="0.1" name="t_d_min" id="i_tdmin"></div><div><label>Dis Max</label><input type="number" step="0.1" name="t_d_max" id="i_tdmax"></div><div style="grid-column:1/-1;"><label>Logic</label><select name="t_mode" id="i_tmode"><option value="0">MAX SAFETY</option><option value="1">AVERAGE</option></select></div></div><div style="color:#ef4444;font-size:0.8rem;margin-top:10px;">SAFETY CUTOFF:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><div><label>Max Pack (V)</label><input type="number" step="0.01" name="s_vol" id="i_svol"></div><div><label>Max Cell (V)</label><input type="number" step="0.01" name="s_cel" id="i_scel"></div><div style="grid-column:1/-1;"><label>Max Cell Drift (V)</label><input type="number" step="0.01" name="s_drift" id="i_sdrift"></div></div></div><button type="submit" class="btn" style="grid-column:1/-1;background:#10b981;margin-top:10px;" id="l-save" disabled>Warte auf Einstellungen …</button></form><div class="help-sec" style="font-size:0.8rem;color:#aaa;margin-top:10px;"><b id="l-led">Status LED:</b> BLUE (Boot) | GREEN (WiFi) | RED (AP Mode)</div><div class="help-sec" style="font-size:0.78rem;color:#94a3b8;margin-top:6px;"><span id="l-thx">THX an</span> <a href="https://github.com/linedot/topband-bms" target="_blank" rel="noopener" style="color:#60a5fa;">linedot/topband-bms</a></div><div id="log" style="font-family:monospace;font-size:0.7rem;height:100px;overflow-y:scroll;background:rgba(0,0,0,0.3);padding:5px;margin-top:10px;"></div></details>
+<label style="grid-column:1/-1;"><label class="check-lbl"><input type="checkbox" name="exp" id="chk_exp" onclick="toggleExp(this)"> <span id="l-exp">Enable Expert Mode</span></label></label><div id="exp_box" style="display:none;border:1px solid #f59e0b;padding:10px;border-radius:5px;background:rgba(245,158,11,0.1);margin-top:10px;"><div style="color:#f59e0b;font-size:0.8rem;">CURRENT LIMITS:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><label>Charge (A)</label><input type="number" step="0.01" name="chg" id="i_chg"><label>Discharge (A)</label><input type="number" step="0.01" name="dis" id="i_dis"><label>Charge (V)</label><input type="number" step="0.01" name="cvl" id="i_cvl"></div><div style="color:#ef4444;font-size:0.8rem;margin-top:10px;">THERMOSTAT CUTOFF (&deg;C):</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><div><label>Chg Min</label><input type="number" step="0.1" name="t_c_min" id="i_tcmin"></div><div><label>Chg Max</label><input type="number" step="0.1" name="t_c_max" id="i_tcmax"></div><div><label>Dis Min</label><input type="number" step="0.1" name="t_d_min" id="i_tdmin"></div><div><label>Dis Max</label><input type="number" step="0.1" name="t_d_max" id="i_tdmax"></div><div style="grid-column:1/-1;"><label>Logic</label><select name="t_mode" id="i_tmode"><option value="0">MAX SAFETY</option><option value="1">AVERAGE</option></select></div></div><div style="color:#ef4444;font-size:0.8rem;margin-top:10px;">SAFETY CUTOFF:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><div><label>Max Pack (V)</label><input type="number" step="0.01" name="s_vol" id="i_svol"></div><div><label>Max Cell (V)</label><input type="number" step="0.001" name="s_cel" id="i_scel"></div><div style="grid-column:1/-1;"><label>Max Cell Drift (V)</label><input type="number" step="0.01" name="s_drift" id="i_sdrift"></div></div></div><button type="submit" class="btn" style="grid-column:1/-1;background:#10b981;margin-top:10px;" id="l-save" disabled>Warte auf Einstellungen …</button></form><div class="help-sec" style="font-size:0.8rem;color:#aaa;margin-top:10px;"><b id="l-led">Status LED:</b> BLUE (Boot) | GREEN (WiFi) | RED (AP Mode)</div><div class="help-sec" style="font-size:0.78rem;color:#94a3b8;margin-top:6px;"><span id="l-thx">THX an</span> <a href="https://github.com/linedot/topband-bms" target="_blank" rel="noopener" style="color:#60a5fa;">linedot/topband-bms</a></div><div id="log" style="font-family:monospace;font-size:0.7rem;height:100px;overflow-y:scroll;background:rgba(0,0,0,0.3);padding:5px;margin-top:10px;"></div></details>
 <details class="card" style="margin-top:20px;"><summary id="l-svc">BMS Service / Diagnose</summary><div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px;"><div><label class="field-lbl" id="l-svc-bms">BMS ID</label><select id="svc_bms"></select></div><div><label class="field-lbl" id="l-svc-cellbuf">Buffer Cell (mV)</label><input type="number" id="svc_buf_cell_mv" value="20" step="1"></div><div><label class="field-lbl" id="l-svc-packbuf">Buffer Pack (V)</label><input type="number" id="svc_buf_pack_v" value="0.3" step="0.01"></div><div><label class="field-lbl" id="l-svc-tempbuf">Buffer Temp (C)</label><input type="number" id="svc_buf_temp_c" value="2" step="0.1"></div><div><label class="field-lbl" id="l-svc-currbuf">Buffer Current (%)</label><input type="number" id="svc_buf_curr_pct" value="10" step="1"></div><div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;"><button type="button" class="btn" id="l-svc-read" onclick="svcRead()">Read</button><button type="button" class="btn" id="l-svc-settime" onclick="svcSetTime()">Set Time</button><button type="button" class="btn" id="l-svc-apply" onclick="svcApplyAuto()">Apply AutoCfg</button></div></div><div id="svc_stat" style="margin-top:10px;font-size:0.85rem;color:#94a3b8;">Ready</div><pre id="svc_out" style="margin-top:10px;background:rgba(0,0,0,0.3);padding:10px;border-radius:8px;max-height:320px;overflow:auto;font-size:0.75rem;"></pre></details>
 <script>
 let view='grid';let lang='de';let chartMode='power';let initDone=false;let editMode=false;let svcLast=null;let setupWizardShown=false;let svcUiInit=false;const ctx=document.getElementById('chart').getContext('2d');
@@ -2408,7 +2429,8 @@ function updateText(){updateSettingsSave();const b=document.getElementById('btnL
 function toggleLang(){lang=(lang==='de'?'en':'de');updateText();if(document.body.hasAttribute('data-stale')) updateDataWarning();}
 function toggleDetails(el){if(!editMode){let det=el.parentElement.querySelector('.b-det');if(det)det.style.display=(det.style.display==='none'?'block':'none')}}
 function toggleChartMode(){chartMode=(chartMode==='power')?'energy':'power';document.getElementById('chartTitle').innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');update()}
-function toggleExp(el){let box=document.getElementById('exp_box');if(el.checked){if(confirm(T('confirm_expert'))){box.style.display='block'}else{el.checked=false;box.style.display='none'}}else{box.style.display='none'}}
+function toggleExp(el){let box=document.getElementById('exp_box');if(el.checked){if(confirm(T('confirm_expert'))){document.getElementById('i_easy').checked=false;box.style.display='block'}else{el.checked=false;box.style.display='none'}}else{box.style.display='none'}}
+function toggleEasy(el){if(el.checked){const exp=document.getElementById('chk_exp');exp.checked=false;toggleExp(exp)}}
 function applyRecommendedProfile(){
   const setVal=(id,val)=>{const el=document.getElementById(id);if(el)el.value=val;};
   const setChk=(id,val)=>{const el=document.getElementById(id);if(el)el.checked=!!val;};
@@ -2572,7 +2594,7 @@ function svcSyncOptions(cnt){const el=document.getElementById('svc_bms');if(!el|
 function svcShow(msg,obj){const s=document.getElementById('svc_stat');if(s)s.textContent=msg;const o=document.getElementById('svc_out');if(o)o.textContent=obj?JSON.stringify(obj,null,2):''}
 async function svcRead(){const id=svcGetId();svcShow(T('svc_reading'));try{const r=await fetch(`/svc/bms?id=${id}&${svcBufQS()}`);const d=await r.json();svcLast=d;svcShow(d.ok?T('svc_read_ok'):T('svc_read_fail'),d)}catch(e){svcShow(T('svc_read_fail')+': '+e.message)}}
 async function svcSetTime(){const id=svcGetId();svcShow(T('svc_set'));try{const r=await fetch(`/svc/bms/time/set?id=${id}`);const d=await r.json();svcShow(d.ok?T('svc_set_ok'):T('svc_set_fail'),d);if(d.ok)svcRead()}catch(e){svcShow(T('svc_set_fail')+': '+e.message)}}
-async function svcApplyAuto(){const id=svcGetId();svcShow(T('svc_apply'));try{const r=await fetch(`/svc/autocfg/apply?id=${id}&${svcBufQS()}`);const d=await r.json();if(d.ok&&d.applied){document.getElementById('chk_exp').checked=true;document.getElementById('exp_box').style.display='block';if(d.applied.s_vol!==undefined)document.getElementById('i_svol').value=d.applied.s_vol;if(d.applied.s_cel!==undefined)document.getElementById('i_scel').value=d.applied.s_cel;if(d.applied.t_c_min!==undefined)document.getElementById('i_tcmin').value=d.applied.t_c_min;if(d.applied.t_c_max!==undefined)document.getElementById('i_tcmax').value=d.applied.t_c_max;if(d.applied.t_d_min!==undefined)document.getElementById('i_tdmin').value=d.applied.t_d_min;if(d.applied.t_d_max!==undefined)document.getElementById('i_tdmax').value=d.applied.t_d_max;if(d.applied.chg!==undefined)document.getElementById('i_chg').value=d.applied.chg;if(d.applied.dis!==undefined)document.getElementById('i_dis').value=d.applied.dis;if(d.applied.cvl!==undefined)document.getElementById('i_cvl').value=d.applied.cvl;}svcShow(d.ok?T('svc_apply_ok'):T('svc_apply_fail'),d)}catch(e){svcShow(T('svc_apply_fail')+': '+e.message)}}
+async function svcApplyAuto(){const id=svcGetId();svcShow(T('svc_apply'));try{const r=await fetch(`/svc/autocfg/apply?id=${id}&${svcBufQS()}`);const d=await r.json();if(d.ok&&d.applied){document.getElementById('i_easy').checked=false;document.getElementById('chk_exp').checked=true;document.getElementById('exp_box').style.display='block';if(d.applied.s_vol!==undefined)document.getElementById('i_svol').value=d.applied.s_vol;if(d.applied.s_cel!==undefined)document.getElementById('i_scel').value=d.applied.s_cel;if(d.applied.t_c_min!==undefined)document.getElementById('i_tcmin').value=d.applied.t_c_min;if(d.applied.t_c_max!==undefined)document.getElementById('i_tcmax').value=d.applied.t_c_max;if(d.applied.t_d_min!==undefined)document.getElementById('i_tdmin').value=d.applied.t_d_min;if(d.applied.t_d_max!==undefined)document.getElementById('i_tdmax').value=d.applied.t_d_max;if(d.applied.chg!==undefined)document.getElementById('i_chg').value=d.applied.chg;if(d.applied.dis!==undefined)document.getElementById('i_dis').value=d.applied.dis;if(d.applied.cvl!==undefined)document.getElementById('i_cvl').value=d.applied.cvl;}svcShow(d.ok?T('svc_apply_ok'):T('svc_apply_fail'),d)}catch(e){svcShow(T('svc_apply_fail')+': '+e.message)}}
 async function haDiscoverySend(){
   svcShow(T('svc_reading'));
   try {
@@ -2950,7 +2972,6 @@ void setup() {
     g_easy_mode = preferences.getBool("easy", false);
     g_setup_done = preferences.getBool("setupd", true);
     if (!g_expert_mode) {
-    g_easy_mode = false;
     g_charge_amps = 30.0f;
     g_discharge_amps = 30.0f;
     g_cvl_voltage = 52.5f;

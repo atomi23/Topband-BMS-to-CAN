@@ -42,6 +42,7 @@ String g_ntp_server = "pool.ntp.org", g_mqtt_server = "broker",
 #include "data_json_paths.h"
 
 int main() {
+  g_safe_cell = 3.535f;
   historyIdx = HISTORY_LEN - 1;
   historyCount = HISTORY_LEN;
   powerHistory[historyIdx] = 33600;

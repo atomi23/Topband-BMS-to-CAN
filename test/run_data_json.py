@@ -28,6 +28,7 @@ def check(source, build):
                     "-I", str(build), str(root / "test/data_json.cpp"), "-o", str(binary)], check=True)
     baseline, mqtt, escaped = subprocess.check_output([str(binary)], text=True).split("\n", 2)
     assert json.loads(baseline)["config"]["mq_us"] == ""
+    assert json.loads(baseline)["config"]["s_cel"] == 3.535
     try:
         assert json.loads(mqtt)["config"]["mq_us"] == r"ACME\operator"
     except json.JSONDecodeError as exc:
