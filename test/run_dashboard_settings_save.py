@@ -10,7 +10,7 @@ from run_dashboard_offline import browser_probe, dashboard_html, firmware_data, 
 PROBE = """<script>
 const readings = %s;
 Object.assign(readings.config, {cnt: 5, vic_en: true, mq_en: true});
-Object.assign(readings.config, {easy: true, exp: false, chg: 22.95, dis: 37.53});
+Object.assign(readings.config, {easy: true, exp: false, chg: 22.95, dis: 37.53, maint_v: 50.45});
 const {config, ...withoutConfig} = readings;
 const {promise, resolve} = Promise.withResolvers();
 let response = promise;
@@ -59,6 +59,10 @@ addEventListener('DOMContentLoaded', async () => {
   await poll(ok({ ...withoutConfig, config: {} }));
   attempt('empty_config');
   await poll(ok(readings));
+  snapshots.maintenancePrecision = {value: form.elements.maint_v.value,
+    stepMismatch: form.elements.maint_v.validity.stepMismatch};
+  attempt('maintenance_save');
+  if (snapshots.maintenancePrecision.stepMismatch) form.elements.maint_v.value = '51';
   form.elements.easy.checked = false;
   snapshots.currentPrecision = {
     chg: form.elements.chg.value, dis: form.elements.dis.value,
@@ -71,6 +75,14 @@ addEventListener('DOMContentLoaded', async () => {
   attempt('later_failure');
   await poll(ok(readings));
   attempt('recovered_with_edit');
+
+  window.confirm = () => true;
+  form.elements.easy.checked = true;
+  form.elements.exp.click();
+  snapshots.selectExpert = {easy: form.elements.easy.checked, exp: form.elements.exp.checked};
+  form.elements.easy.checked = false;
+  form.elements.easy.click();
+  snapshots.selectEasy = {easy: form.elements.easy.checked, exp: form.elements.exp.checked};
 
   form.elements.easy.checked = true;
   await svcApplyAuto();
@@ -96,11 +108,15 @@ def check(source, build):
                               firmware_data(text, build), PROBE)
     expected = {stage: {"disabled": True, "submissions": []} for stage in
                 ("initial", "pending", "programmatic", "failed", "missing_config", "empty_config")}
-    for stage, count in (("loaded", "5"), ("later_failure", "4"), ("recovered_with_edit", "4")):
+    for stage, count in (("maintenance_save", "5"), ("loaded", "5"),
+                         ("later_failure", "4"), ("recovered_with_edit", "4")):
         expected[stage] = {
             "disabled": False, "submissions": [{"cnt": count, "can": True, "mqtt": True}],
         }
     expected["currentPrecision"] = {"chg": "22.95", "dis": "37.53", "invalid": []}
+    expected["maintenancePrecision"] = {"value": "50.45", "stepMismatch": False}
+    expected["selectExpert"] = {"easy": False, "exp": True}
+    expected["selectEasy"] = {"easy": True, "exp": False}
     expected["manualApply"] = {
         "easy": False, "exp": True, "cellStepMismatch": False,
         "submission": {"easy": False, "exp": True, "chg": "19.4", "cell": "3.535"},
@@ -112,6 +128,7 @@ def check(source, build):
         return False
     print(f"PASS {source.name}: blocks early saves, submits loaded values, preserves edits across poll failures")
     print(f"PASS {source.name}: submits settings with fractional BMS currents {snapshots['currentPrecision']}")
+    print(f"PASS {source.name}: saves a 50.45 V maintenance target and switches Easy/Expert exclusively")
     print(f"PASS {source.name}: manual BMS Apply switches to Expert and submits {snapshots['manualApply']['submission']}")
     return True
 

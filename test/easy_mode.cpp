@@ -129,5 +129,15 @@ int main() {
   std::cout << (multiPass ? "PASS" : "FAIL") << " second pack gains fresh stricter limits: CCL="
             << withoutFreshCharge << " -> " << victronData.maxChargeCurrent
             << " A, DCL=" << victronData.maxDischargeCurrent << " A (expected both 0 A)\n";
-  return !(savePass && bootPass && autoPass && multiPass);
+  bms[0].temps[0] = bms[0].maxTemp = 27.0f;
+  bms[1].temps[0] = bms[1].maxTemp = 27.0f;
+  g_bms_sys_cell_high_v[1] = 3.45f;
+  calculateVictronData();
+  const float belowCutoff = victronData.maxChargeCurrent;
+  bms[1].maxCellV = 3.44f;
+  calculateVictronData();
+  const bool cellPass = belowCutoff > 0 && victronData.maxChargeCurrent == 0.0f;
+  std::cout << (cellPass ? "PASS" : "FAIL") << " second pack cell above its buffered cutoff: CCL="
+            << belowCutoff << " -> " << victronData.maxChargeCurrent << " A (expected 0 A)\n";
+  return !(savePass && bootPass && autoPass && multiPass && cellPass);
 }
