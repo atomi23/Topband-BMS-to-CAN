@@ -1894,7 +1894,7 @@ void handleServiceBmsTimeSet() {
     d.second = server.arg("second").toInt();
   } else {
     struct tm t;
-    if (!getLocalTime(&t)) {
+    if (!readLocalTime(&t)) {
       server.send(500, "application/json", "{\"ok\":false,\"err\":\"gateway time unavailable\"}");
       return;
     }
