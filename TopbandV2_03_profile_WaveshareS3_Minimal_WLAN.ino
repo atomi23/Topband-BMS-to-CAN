@@ -1317,6 +1317,9 @@ void calculateVictronData(bool completeSweep = true) {
   bool proto_under_v_hit = false;
   int first_proto_idx = -1;
   int proto_count = 0;
+  const bool easy_mode = g_easy_mode && !g_expert_mode;
+  const float easy_temp_buffer = 2.0f;
+  float easy_tc_min = 5.0f, easy_tc_max = 50.0f, easy_td_min = -20.0f, easy_td_max = 60.0f;
   int count = 0; alarm_flags = 0; sys_error_msg = "OK";
   if (completeSweep) {
   #ifdef MODE_SIMPLE_CABLE
@@ -1357,6 +1360,16 @@ void calculateVictronData(bool completeSweep = true) {
       bool sp_fresh = (g_bms_sys_last_seen[i] > 0) && (millis() - g_bms_sys_last_seen[i] < 300000);
       if (sp_fresh) {
         if (first_proto_idx < 0) first_proto_idx = i;
+        if (easy_mode) {
+          float tc_min = g_bms_sys_charge_low_t[i] + easy_temp_buffer;
+          float tc_max = g_bms_sys_charge_high_t[i] - easy_temp_buffer;
+          float td_min = g_bms_sys_discharge_low_t[i] + easy_temp_buffer;
+          float td_max = g_bms_sys_discharge_high_t[i] - easy_temp_buffer;
+          if (tc_min > easy_tc_min) easy_tc_min = tc_min;
+          if (tc_max < easy_tc_max) easy_tc_max = tc_max;
+          if (td_min > easy_td_min) easy_td_min = td_min;
+          if (td_max < easy_td_max) easy_td_max = td_max;
+        }
         if (g_bms_sys_charge_max_a[i] > 0.1f) proto_ccl_cap += g_bms_sys_charge_max_a[i];
         if (g_bms_sys_discharge_max_a[i] > 0.1f) proto_dcl_cap += g_bms_sys_discharge_max_a[i];
         int cells_for_cap = (bms[i].cell_count > 0) ? bms[i].cell_count : g_detected_cells;
@@ -1388,7 +1401,7 @@ void calculateVictronData(bool completeSweep = true) {
   }
   
   if (count > 0) {
-    if (completeSweep && g_easy_mode && !g_expert_mode && !g_easy_auto_applied && first_proto_idx >= 0) {
+    if (completeSweep && easy_mode && !g_easy_auto_applied && first_proto_idx >= 0) {
       TBSysParam sp;
       sp.cell_high_v = g_bms_sys_cell_high_v[first_proto_idx];
       sp.module_high_v = g_bms_sys_module_high_v[first_proto_idx];
@@ -1400,19 +1413,22 @@ void calculateVictronData(bool completeSweep = true) {
       sp.discharge_current_max_a = g_bms_sys_discharge_max_a[first_proto_idx];
 
       float n_safe_cell, n_safe_volt, n_tc_min, n_tc_max, n_td_min, n_td_max, n_chg_a, n_dis_a, n_cvl_v;
-      tbBuildAutoCfgSuggestion(sp, 20.0f, 0.30f, 2.0f, 10.0f,
+      tbBuildAutoCfgSuggestion(sp, 20.0f, 0.30f, easy_temp_buffer, 10.0f,
                                n_safe_cell, n_safe_volt, n_tc_min, n_tc_max, n_td_min, n_td_max, n_chg_a, n_dis_a, n_cvl_v);
       g_safe_cell = n_safe_cell;
       g_safe_volt = n_safe_volt;
-      g_tc_min = n_tc_min;
-      g_tc_max = n_tc_max;
-      g_td_min = n_td_min;
-      g_td_max = n_td_max;
       g_charge_amps = n_chg_a;
       g_discharge_amps = n_dis_a;
       g_cvl_voltage = n_cvl_v;
       g_easy_auto_applied = true;
       addToLog("Easy Mode: Auto config applied from BMS system params", false);
+    }
+
+    if (easy_mode && g_easy_auto_applied && proto_count > 0) {
+      g_tc_min = easy_tc_min;
+      g_tc_max = easy_tc_max;
+      g_td_min = easy_td_min;
+      g_td_max = easy_td_max;
     }
 
     victronData.activePacks = count; victronData.totalCurrent = sumI; victronData.avgVoltage = sumV / count;
@@ -1421,7 +1437,7 @@ void calculateVictronData(bool completeSweep = true) {
     
     float eff_tc_min = getEffectiveChargeMinTemp();
     float eff_td_min = getEffectiveDischargeMinTemp();
-    if (g_temp_mode == 0) {
+    if (g_temp_mode == 0 || (easy_mode && g_easy_auto_applied)) {
       factor_charge = min(calcFactor(minT, eff_tc_min, g_tc_max), calcFactor(maxT, eff_tc_min, g_tc_max));
       factor_discharge = min(calcFactor(minT, eff_td_min, g_td_max), calcFactor(maxT, eff_td_min, g_td_max));
     } else {

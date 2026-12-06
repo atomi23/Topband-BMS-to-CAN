@@ -104,5 +104,30 @@ int main() {
                         g_charge_amps == appliedCharge;
   std::cout << (autoPass ? "PASS" : "FAIL") << " complete BMS sweep: auto applied=" << g_easy_auto_applied
             << ", charge=" << appliedCharge << " A, next sweep=" << g_charge_amps << " A (expected 18 A both)\n";
-  return !(savePass && bootPass && autoPass);
+  g_bms_count = 2;
+  bms[1] = bms[0];
+  g_bms_sys_cell_high_v[1] = g_bms_sys_cell_high_v[0];
+  g_bms_sys_module_high_v[1] = g_bms_sys_module_high_v[0];
+  g_bms_sys_module_under_v[1] = g_bms_sys_module_under_v[0];
+  g_bms_sys_charge_max_a[1] = g_bms_sys_charge_max_a[0];
+  g_bms_sys_discharge_max_a[1] = g_bms_sys_discharge_max_a[0];
+  g_bms_sys_charge_low_t[1] = 24.0f;
+  g_bms_sys_charge_high_t[1] = 45.0f;
+  g_bms_sys_discharge_low_t[1] = 0.0f;
+  g_bms_sys_discharge_high_t[1] = 30.0f;
+  g_temp_mode = 1;  // A previously saved Expert preference must not mask a pack.
+  bms[0].maxTemp = 30.0f;
+  bms[0].temp_count = bms[1].temp_count = 1;
+  bms[0].temps[0] = 30.0f;
+  bms[1].temps[0] = 25.0f;
+  calculateVictronData();
+  const float withoutFreshCharge = victronData.maxChargeCurrent;
+  g_bms_sys_last_seen[1] = millis();  // The stricter pack responds after auto-apply.
+  calculateVictronData();
+  const bool multiPass = withoutFreshCharge > 0 && victronData.maxChargeCurrent == 0.0f &&
+                         victronData.maxDischargeCurrent == 0.0f;
+  std::cout << (multiPass ? "PASS" : "FAIL") << " second pack gains fresh stricter limits: CCL="
+            << withoutFreshCharge << " -> " << victronData.maxChargeCurrent
+            << " A, DCL=" << victronData.maxDischargeCurrent << " A (expected both 0 A)\n";
+  return !(savePass && bootPass && autoPass && multiPass);
 }
