@@ -2184,7 +2184,6 @@ void handleSave() {
       if(server.hasArg("s_drift")) g_safe_drift = server.arg("s_drift").toFloat();
   }  // Datasheet defaults outside expert mode.
   if (!g_expert_mode) {
-    g_easy_mode = false;
     g_charge_amps = 30.0f;
     g_discharge_amps = 30.0f;
     g_cvl_voltage = 52.5f;
@@ -2950,7 +2949,6 @@ void setup() {
     g_easy_mode = preferences.getBool("easy", false);
     g_setup_done = preferences.getBool("setupd", true);
     if (!g_expert_mode) {
-    g_easy_mode = false;
     g_charge_amps = 30.0f;
     g_discharge_amps = 30.0f;
     g_cvl_voltage = 52.5f;
