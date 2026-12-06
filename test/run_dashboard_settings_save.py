@@ -15,7 +15,8 @@ const {config, ...withoutConfig} = readings;
 const {promise, resolve} = Promise.withResolvers();
 let response = promise;
 window.fetch = url => url === '/data' ? response : Promise.resolve({
-    ok: true, json: async () => [], text: async () => '',
+    ok: true, json: async () => String(url).startsWith('/svc/autocfg/apply?')
+      ? {ok: true, applied: {chg: 19.4, s_cel: 3.535}} : [], text: async () => '',
 });
 
 const nextTask = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -70,6 +71,20 @@ addEventListener('DOMContentLoaded', async () => {
   attempt('later_failure');
   await poll(ok(readings));
   attempt('recovered_with_edit');
+
+  form.elements.easy.checked = true;
+  await svcApplyAuto();
+  let manualSubmission = null;
+  form.addEventListener('submit', () => {
+    const fields = new FormData(form);
+    manualSubmission = {easy: fields.has('easy'), exp: fields.has('exp'),
+      chg: fields.get('chg'), cell: fields.get('s_cel')};
+  }, {once: true});
+  save.click();
+  snapshots.manualApply = {
+    easy: form.elements.easy.checked, exp: form.elements.exp.checked,
+    cellStepMismatch: form.elements.s_cel.validity.stepMismatch, submission: manualSubmission,
+  };
   document.body.dataset.probe = JSON.stringify(snapshots);
 });
 </script>"""
@@ -86,6 +101,10 @@ def check(source, build):
             "disabled": False, "submissions": [{"cnt": count, "can": True, "mqtt": True}],
         }
     expected["currentPrecision"] = {"chg": "22.95", "dis": "37.53", "invalid": []}
+    expected["manualApply"] = {
+        "easy": False, "exp": True, "cellStepMismatch": False,
+        "submission": {"easy": False, "exp": True, "chg": "19.4", "cell": "3.535"},
+    }
     failures = [f"{stage}: expected {state}, got {snapshots.get(stage)}"
                 for stage, state in expected.items() if snapshots.get(stage) != state]
     if failures:
@@ -93,6 +112,7 @@ def check(source, build):
         return False
     print(f"PASS {source.name}: blocks early saves, submits loaded values, preserves edits across poll failures")
     print(f"PASS {source.name}: submits settings with fractional BMS currents {snapshots['currentPrecision']}")
+    print(f"PASS {source.name}: manual BMS Apply switches to Expert and submits {snapshots['manualApply']['submission']}")
     return True
 
 
