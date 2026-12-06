@@ -40,17 +40,26 @@ int main() {
     uint8_t flags;
     int ccl;
     int dcl;
+    float charge_amps;
+    float proto_charge_amps;
   };
   const Case cases[] = {
-      {"99% SOC, pack overvoltage",          99, 54, 25, 0,          false, false, 0x02,  0,   0},
-      {"99% SOC, BMS undervoltage",          99, 48, 25, 1ULL << 12, false, true,  0x10,  0,   0},
-      {"99% SOC, critical BMS status",       99, 50, 25, 1ULL << 4,  false, true,  0x40,  0,   0},
-      {"100% SOC, critical BMS status",     100, 50, 25, 1ULL << 4,  false, true,  0x40,  0,   0},
-      {"99% SOC, too cold to charge",        99, 50,  0, 0,          false, true,  0x08,  0, 300},
-      {"99% SOC, too hot to charge",         99, 50, 53, 0,          false, true,  0x08,  0, 300},
-      {"99% SOC, overvoltage, maintenance",  99, 54, 25, 0,          true,  true,  0x02,  0,   0},
-      {"99% SOC, healthy trickle",           99, 50, 25, 0,          false, false, 0x00, 20, 300},
-      {"100% SOC, healthy auto-balance",    100, 50, 25, 0,          false, true,  0x00, 20, 300},
+      {"99% SOC, pack overvoltage",          99, 54, 25, 0,          false, false, 0x02,  0,   0, 30, 0},
+      {"99% SOC, BMS undervoltage",          99, 48, 25, 1ULL << 12, false, true,  0x10,  0,   0, 30, 0},
+      {"99% SOC, critical BMS status",       99, 50, 25, 1ULL << 4,  false, true,  0x40,  0,   0, 30, 0},
+      {"100% SOC, critical BMS status",     100, 50, 25, 1ULL << 4,  false, true,  0x40,  0,   0, 30, 0},
+      {"99% SOC, too cold to charge",        99, 50,  0, 0,          false, true,  0x08,  0, 300, 30, 0},
+      {"99% SOC, too hot to charge",         99, 50, 53, 0,          false, true,  0x08,  0, 300, 30, 0},
+      {"99% SOC, overvoltage, maintenance",  99, 54, 25, 0,          true,  true,  0x02,  0,   0, 30, 0},
+      {"99% SOC, healthy trickle",           99, 50, 25, 0,          false, false, 0x00, 20, 300, 30, 0},
+      {"100% SOC, healthy auto-balance",    100, 50, 25, 0,          false, true,  0x00, 20, 300, 30, 0},
+      {"98% SOC, 1 A configured",           98, 50, 25, 0,          false, false, 0x00, 10, 300,  1, 0},
+      {"99% SOC, 1 A configured",           99, 50, 25, 0,          false, false, 0x00, 10, 300,  1, 0},
+      {"99% SOC, 5 A cold-derated",         99, 50,  6, 0,          false, false, 0x00, 10, 300,  5, 0},
+      {"99% SOC, maintenance at target",    99, 51,  6, 0,          true,  false, 0x00, 10, 300,  5, 0},
+      {"99% SOC, auto-balance, 1 A configured", 99, 50, 25, 0,      false, true,  0x00, 10, 300,  1, 0},
+      {"99% SOC, auto-balance, fresh BMS cap",  99, 50, 25, 0,      false, true,  0x00, 10, 300, 30, 1},
+      {"100% SOC, auto-balance, 5 A cold-derated", 100, 50, 6, 0,   false, true,  0x00, 10, 300,  5, 0},
   };
 
   g_bms_count = 1;
@@ -66,6 +75,9 @@ int main() {
     bms[0].temps[0] = bms[0].maxTemp = bms[0].avgTemp = test.temp;
     g_bms_alarm_bits[0] = test.bms_alarm;
     g_bms_alarm_last_seen[0] = millis();
+    g_charge_amps = test.charge_amps;
+    g_bms_sys_charge_max_a[0] = test.proto_charge_amps;
+    g_bms_sys_last_seen[0] = test.proto_charge_amps > 0 ? millis() : 0;
     g_maint_charge_mode = test.maintenance;
     g_auto_balance_enable = test.auto_balance;
     g_auto_balance_last_ts = 0;
