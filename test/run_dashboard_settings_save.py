@@ -10,6 +10,7 @@ from run_dashboard_offline import browser_probe, dashboard_html, firmware_data, 
 PROBE = """<script>
 const readings = %s;
 Object.assign(readings.config, {cnt: 5, vic_en: true, mq_en: true});
+Object.assign(readings.config, {easy: true, exp: false, chg: 22.95, dis: 37.53});
 const {config, ...withoutConfig} = readings;
 const {promise, resolve} = Promise.withResolvers();
 let response = promise;
@@ -57,6 +58,12 @@ addEventListener('DOMContentLoaded', async () => {
   await poll(ok({ ...withoutConfig, config: {} }));
   attempt('empty_config');
   await poll(ok(readings));
+  form.elements.easy.checked = false;
+  snapshots.currentPrecision = {
+    chg: form.elements.chg.value, dis: form.elements.dis.value,
+    invalid: [form.elements.chg, form.elements.dis].filter(input => input.validity.stepMismatch)
+        .map(input => input.name),
+  };
   attempt('loaded');
   form.elements.cnt.value = '4';
   await poll(Promise.resolve(unavailable));
@@ -78,12 +85,14 @@ def check(source, build):
         expected[stage] = {
             "disabled": False, "submissions": [{"cnt": count, "can": True, "mqtt": True}],
         }
+    expected["currentPrecision"] = {"chg": "22.95", "dis": "37.53", "invalid": []}
     failures = [f"{stage}: expected {state}, got {snapshots.get(stage)}"
                 for stage, state in expected.items() if snapshots.get(stage) != state]
     if failures:
         print(f"FAIL {source.name}: " + "; ".join(failures))
         return False
     print(f"PASS {source.name}: blocks early saves, submits loaded values, preserves edits across poll failures")
+    print(f"PASS {source.name}: submits settings with fractional BMS currents {snapshots['currentPrecision']}")
     return True
 
 
