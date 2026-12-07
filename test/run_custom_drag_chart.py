@@ -115,11 +115,22 @@ function handlePoll(poll) {
       connectedBarDraws,
       pixels: nonTransparentPixels(chartAfter),
     };
+    toggleView();
+    const listOrderOk = document.getElementById('bms-0').getBoundingClientRect().top <
+                        document.getElementById('sysCard').getBoundingClientRect().top &&
+                        document.getElementById('sysCard').getBoundingClientRect().top <
+                        document.getElementById('bms-1').getBoundingClientRect().top;
+    toggleView();
+    const gridOrderOk = document.getElementById('bms-0').getBoundingClientRect().top <
+                        document.getElementById('sysCard').getBoundingClientRect().top &&
+                        document.getElementById('sysCard').getBoundingClientRect().top <
+                        document.getElementById('bms-1').getBoundingClientRect().top;
     document.body.setAttribute('data-probe', JSON.stringify({
       beforeDrag,
       afterDrop,
       afterNextPoll,
       afterBarPoll,
+      afterToggleView: { listOrderOk, gridOrderOk },
       errors,
     }));
   }
@@ -187,6 +198,10 @@ def check(source, build):
     bar_poll = probe["afterBarPoll"]
     if not (bar_poll["sameCanvasNode"] and bar_poll["connectedBarDraws"] > 0 and bar_poll["pixels"] > 0):
         failures.append(f"7D bar chart after drag: did not redraw on live canvas: {bar_poll}")
+
+    toggle = probe["afterToggleView"]
+    if not (toggle["listOrderOk"] and toggle["gridOrderOk"]):
+        failures.append(f"view toggle after drag: card order lost: {toggle}")
 
     if failures:
         print(f"FAIL {source.name}: " + "; ".join(failures))
