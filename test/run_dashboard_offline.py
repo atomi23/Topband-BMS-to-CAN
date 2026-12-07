@@ -231,6 +231,63 @@ window.fetch = url => {
 };
 </script>"""
 
+CHART_TOGGLE_PROBE = """<script>
+const readings = %s;
+readings.days_in[0] = 2.5;
+const states = {};
+const errors = [];
+let phase = 'live';
+let axis = '';
+const fillText = CanvasRenderingContext2D.prototype.fillText;
+CanvasRenderingContext2D.prototype.fillText = function (label) {
+  if (this.canvas.id === 'chart' && String(label).endsWith(' kWh')) axis = label;
+  return fillText.apply(this, arguments);
+};
+addEventListener('error', e => errors.push(String(e.message)));
+addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
+function capture() {
+  return {
+    title: document.getElementById('chartTitle').textContent,
+    warning: !document.getElementById('dataWarning').hidden,
+    detail: document.getElementById('dataWarningDetail').textContent,
+    lastSuccess: Number(lastDataUpdate),
+    axis,
+  };
+}
+window.fetch = url => {
+  if (url !== '/data') return Promise.resolve({ok: true, text: () => Promise.resolve('')});
+  if (phase === 'outage') return Promise.resolve({ok: false, status: 503});
+  const data = structuredClone(readings);
+  if (phase === 'recovery') data.days_in[0] = 5;
+  return Promise.resolve({ok: true, json: () => Promise.resolve(data)});
+};
+setTimeout(() => {
+  const canvas = document.getElementById('chart');
+  const toggle = document.getElementById('chartTitle').nextElementSibling;
+  const power = canvas.toDataURL();
+  states.live = {...capture(), drawn: canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some(v => v !== 0)};
+  phase = 'outage';
+  setTimeout(() => {
+    states.outage = {...capture(), samePower: canvas.toDataURL() === power};
+    toggle.click();
+    states.energy = {...capture(), samePower: canvas.toDataURL() === power};
+    setTimeout(() => {
+      axis = '';
+      toggle.click();
+      states.power = {...capture(), samePower: canvas.toDataURL() === power};
+      setTimeout(() => {
+        toggle.click();
+        phase = 'recovery';
+      }, 50);
+    }, 50);
+  }, 2000);
+}, 2500);
+setTimeout(() => {
+  states.recovered = capture();
+  document.body.dataset.probe = JSON.stringify({states, errors});
+}, 6500);
+</script>"""
+
 
 def firmware_data(text, build, partial=False, sd_cases=False):
     parts = [
@@ -343,6 +400,31 @@ def stale_toggle_failures(probe):
     return failures
 
 
+def chart_toggle_failures(probe):
+    failures = [f"chart toggle script error: {error}" for error in probe["errors"]]
+    states = probe["states"]
+    if set(states) != {"live", "outage", "energy", "power", "recovered"}:
+        return failures + [f"chart toggle: missing states, captured {sorted(states)}"]
+    live, outage, energy, power, recovered = (states[key] for key in ("live", "outage", "energy", "power", "recovered"))
+    if not (live["title"] == "LEISTUNG (48h)" and live["drawn"] and not live["warning"]):
+        failures.append(f"chart live: expected a visible power chart without a warning, got {live}")
+    if not (outage["title"] == live["title"] and outage["samePower"] and outage["warning"]
+            and outage["lastSuccess"] == live["lastSuccess"]
+            and re.fullmatch(r"Veraltete Werte · Letzter Stand: \d{2}:\d{2}:\d{2}", outage["detail"])):
+        failures.append(f"chart outage: expected the last power chart and stale warning, got {outage}")
+    if not (energy["title"] == "ENERGIE (7 Tage)" and energy["axis"] == "2.8 kWh" and not energy["samePower"]):
+        failures.append(f"chart outage toggle: expected cached energy bars instead of the power trace, got {energy}")
+    if not (power["title"] == live["title"] and power["samePower"] and power["axis"] == ""):
+        failures.append(f"chart outage toggle back: expected the original power trace, got {power}")
+    for name, state in (("energy", energy), ("power", power)):
+        if not (state["warning"] and state["detail"] == outage["detail"] and state["lastSuccess"] == live["lastSuccess"]):
+            failures.append(f"chart outage toggle to {name}: expected unchanged stale warning and timestamp, got {state}")
+    if not (recovered["title"] == "ENERGIE (7 Tage)" and recovered["axis"] == "5.5 kWh"
+            and not recovered["warning"] and recovered["lastSuccess"] > live["lastSuccess"]):
+        failures.append(f"chart recovery: expected refreshed energy bars without a warning, got {recovered}")
+    return failures
+
+
 def check(source, build):
     text = source.read_text()
     html = dashboard_html(text)
@@ -380,6 +462,7 @@ def check(source, build):
     failures.extend(stale_failures(browser_probe(page, html, data, STALE_PROBE, 13000)))
     failures.extend(hung_failures(browser_probe(page, html, data, HUNG_PROBE, 20000)))
     failures.extend(stale_toggle_failures(browser_probe(page, html, data, STALE_TOGGLE_PROBE, 13000)))
+    failures.extend(chart_toggle_failures(browser_probe(page, html, data, CHART_TOGGLE_PROBE, 7500)))
     if failures:
         print(f"FAIL {source.name}: " + "; ".join(failures))
         return False
@@ -387,6 +470,7 @@ def check(source, build):
     print(f"PASS {source.name}: empty state, HTTP/network/JSON failures hold the last reading and timestamp, translated warning, recovery")
     print(f"PASS {source.name}: stalled /data keeps one request in flight, times out to the stale warning, recovers")
     print(f"PASS {source.name}: Grid/List toggle while stale keeps cached pack cards and stale banner, then recovers")
+    print(f"PASS {source.name}: 48h / 7D toggle while stale redraws cached series without changing the warning or timestamp, then recovers")
     return True
 
 
