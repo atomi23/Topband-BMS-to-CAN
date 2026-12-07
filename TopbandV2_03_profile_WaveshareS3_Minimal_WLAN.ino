@@ -2629,7 +2629,39 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
     const firstSample=d.findIndex(v=>v!==null);
     if(firstSample<0)return;
     const samples=d.slice(firstSample);
-    let min=9999,max=-9999;let allZero=true;for(let i=0;i<samples.length;i++){if(samples[i]<min)min=samples[i];if(samples[i]>max)max=samples[i];if(samples[i]!=0)allZero=false}if(allZero){min=-100;max=100}else{let range=max-min;if(range<10)range=10;min-=range*0.1;max+=range*0.1}let r=max-min;const drawH=h-bPad-tPad;const getY=(v)=>tPad+drawH-((v-min)/r*drawH);const y0=getY(0);ctx.textAlign="right";ctx.textBaseline="middle";ctx.fillStyle="#aaa";ctx.font='10px sans-serif';const steps=4;for(let i=0;i<=steps;i++){let val=min+(r*(i/steps));let y=getY(val);ctx.beginPath();ctx.strokeStyle="rgba(255,255,255,0.05)";ctx.moveTo(pad,y);ctx.lineTo(w,y);ctx.stroke();ctx.fillText(Math.round(val),pad-5,y)}let fillGrd=ctx.createLinearGradient(0,0,0,h-bPad);let zeroRatio=(max-0)/r;if(zeroRatio<0)zeroRatio=0;if(zeroRatio>1)zeroRatio=1;fillGrd.addColorStop(0,'rgba(16, 185, 129, 0.4)');fillGrd.addColorStop(zeroRatio,'rgba(16, 185, 129, 0.1)');fillGrd.addColorStop(zeroRatio,'rgba(245, 158, 11, 0.1)');fillGrd.addColorStop(1,'rgba(245, 158, 11, 0.4)');let strokeGrd=ctx.createLinearGradient(0,0,0,h-bPad);strokeGrd.addColorStop(0,'#10b981');strokeGrd.addColorStop(zeroRatio,'#10b981');strokeGrd.addColorStop(zeroRatio,'#f59e0b');strokeGrd.addColorStop(1,'#f59e0b');ctx.beginPath();ctx.strokeStyle='#666';ctx.lineWidth=1;ctx.setLineDash([5,5]);ctx.moveTo(pad,y0);ctx.lineTo(w,y0);ctx.stroke();ctx.setLineDash([]);const stepX=(w-pad)/(d.length-1);
+    let min=samples[0],max=samples[0];
+    for(let i=1;i<samples.length;i++){if(samples[i]<min)min=samples[i];if(samples[i]>max)max=samples[i]}
+    if(min===0&&max===0){min=-100;max=100}else{const margin=Math.max(max-min,10)*0.1;min-=margin;max+=margin}
+    const r=max-min,drawH=h-bPad-tPad;
+    const getY=(v)=>tPad+drawH-((v-min)/r*drawH);
+    const baseline=Math.max(min,Math.min(0,max));
+    const y0=getY(baseline),zeroRatio=(max-baseline)/r;
+    ctx.textAlign="right";ctx.textBaseline="middle";ctx.fillStyle="#aaa";ctx.font='10px sans-serif';
+    const steps=4;
+    for(let i=0;i<=steps;i++){
+        const val=min+r*(i/steps),y=getY(val);
+        ctx.beginPath();ctx.strokeStyle="rgba(255,255,255,0.05)";ctx.moveTo(pad,y);ctx.lineTo(w,y);ctx.stroke();
+        ctx.fillText(Math.round(val),pad-5,y);
+    }
+    const fillGrd=ctx.createLinearGradient(0,tPad,0,h-bPad);
+    const strokeGrd=ctx.createLinearGradient(0,tPad,0,h-bPad);
+    if(zeroRatio>0){
+        fillGrd.addColorStop(0,'rgba(16, 185, 129, 0.4)');
+        fillGrd.addColorStop(zeroRatio,'rgba(16, 185, 129, 0.1)');
+        strokeGrd.addColorStop(0,'#10b981');
+        strokeGrd.addColorStop(zeroRatio,'#10b981');
+    }
+    if(zeroRatio<1){
+        fillGrd.addColorStop(zeroRatio,'rgba(245, 158, 11, 0.1)');
+        fillGrd.addColorStop(1,'rgba(245, 158, 11, 0.4)');
+        strokeGrd.addColorStop(zeroRatio,'#f59e0b');
+        strokeGrd.addColorStop(1,'#f59e0b');
+    }
+    if(min<=0&&max>=0){
+        ctx.beginPath();ctx.strokeStyle='#666';ctx.lineWidth=1;ctx.setLineDash([5,5]);
+        ctx.moveTo(pad,y0);ctx.lineTo(w,y0);ctx.stroke();ctx.setLineDash([]);
+    }
+    const stepX=(w-pad)/(d.length-1);
     const getX=(i)=>pad+(firstSample+i)*stepX;
     if(samples.length===1){
         ctx.fillStyle=strokeGrd;
