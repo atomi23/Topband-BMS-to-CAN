@@ -2428,7 +2428,7 @@ function updateSettingsSave(){
 function updateText(){updateSettingsSave();const b=document.getElementById('btnLang');if(b)b.innerText=lang.toUpperCase();const t=TR[lang];for(const k in t){const e=document.getElementById(k);if(e)e.innerHTML=t[k];}const ct=document.getElementById('chartTitle');if(ct)ct.innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');const ce=document.getElementById('canErr');if(ce)ce.innerText=T('can_error');const se=document.getElementById('sysErr');if(se)se.innerText=T('sys_error');const sf=document.getElementById('safeErr');if(sf)sf.innerText=T('safe_cutoff');const wb=document.getElementById('btn-wipe');if(wb)wb.innerText=T('wipe_sd');const ss=document.getElementById('svc_stat');if(ss&&!svcLast)ss.innerText=T('svc_ready');}
 function toggleLang(){lang=(lang==='de'?'en':'de');updateText();if(document.body.hasAttribute('data-stale')) updateDataWarning();}
 function toggleDetails(el){if(!editMode){let det=el.parentElement.querySelector('.b-det');if(det)det.style.display=(det.style.display==='none'?'block':'none')}}
-function toggleChartMode(){chartMode=(chartMode==='power')?'energy':'power';document.getElementById('chartTitle').innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');update()}
+function toggleChartMode(){chartMode=(chartMode==='power')?'energy':'power';document.getElementById('chartTitle').innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderChart();update()}
 function toggleExp(el){let box=document.getElementById('exp_box');if(el.checked){if(confirm(T('confirm_expert'))){document.getElementById('i_easy').checked=false;box.style.display='block'}else{el.checked=false;box.style.display='none'}}else{box.style.display='none'}}
 function toggleEasy(el){if(el.checked){const exp=document.getElementById('chk_exp');exp.checked=false;toggleExp(exp)}}
 function applyRecommendedProfile(){
@@ -2625,7 +2625,8 @@ async function haDiscoveryClear(){
 }
 let dragSrc=null;function dragStart(e){dragSrc=this;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/html',this.innerHTML);this.style.opacity='0.4'}function dragOver(e){if(e.preventDefault){e.preventDefault()}e.dataTransfer.dropEffect='move';return false}function dragDrop(e){if(dragSrc!=this){let srcHTML=dragSrc.innerHTML;let tgtHTML=this.innerHTML;dragSrc.innerHTML=tgtHTML;this.innerHTML=srcHTML;}return false}function dragEnd(e){this.style.opacity='1'}function enableDrag(){let items=document.querySelectorAll('.draggable');items.forEach(item=>{item.setAttribute('draggable',true);item.addEventListener('dragstart',dragStart);item.addEventListener('dragover',dragOver);item.addEventListener('drop',dragDrop);item.addEventListener('dragend',dragEnd)})}
 function toggleEdit(){editMode=!editMode;let btn=document.getElementById('editBtn');btn.style.background=editMode?'#ef4444':'rgba(255,255,255,0.1)';document.body.classList.toggle('edit-active')}
-function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.clientWidth;c.height=220;const w=c.width,h=c.height,pad=40,bPad=30,tPad=30;ctx.clearRect(0,0,w,h);
+function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;const w=c.width,h=c.height,pad=40,bPad=30,tPad=30;ctx.clearRect(0,0,w,h);
+    if(!d||d.length<2)return;
     const firstSample=d.findIndex(v=>v!==null);
     if(firstSample<0)return;
     const samples=d.slice(firstSample);
@@ -2668,8 +2669,8 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
     }
 }
     function drawBarChart(din, dout) {
-        if(!din || !dout) return;
         const c=ctx.canvas; c.width=c.clientWidth; c.height=220; const w=c.width, h=c.height, pad=60, bPad=30, tPad=30; ctx.clearRect(0,0,w,h);
+        if(!din || !dout) return;
         let maxVal = 0; for(let i=0; i<7; i++) { if(din[i]>maxVal) maxVal=din[i]; if(dout[i]>maxVal) maxVal=dout[i]; }
         if(maxVal<1) maxVal=1; else maxVal*=1.1;
         const drawH = h - bPad - tPad; const getY = (v) => tPad + drawH - (v/maxVal * drawH);
@@ -2684,6 +2685,12 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
     }
     const packMarkup = new WeakMap();
     let lastBms = null;
+    let lastChart = {};
+    function renderChart(){
+      const {history, hist_ts, days_in, days_out} = lastChart;
+      if(chartMode === 'power') drawChart(history, hist_ts);
+      else drawBarChart(days_in, days_out);
+    }
     let lastDataUpdate = null;
     const DATA_TIMEOUT_MS = 5000;
     let dataRequestPending = false;
@@ -2791,7 +2798,9 @@ function drawChart(d,ts){if(!d||d.length<2)return;const c=ctx.canvas;c.width=c.c
         }
         lastBms = d.bms;
         renderPacks(d.bms);
-        if(chartMode === 'power') { drawChart(d.history, d.hist_ts); } else { if(d.days_in && d.days_out) drawBarChart(d.days_in, d.days_out); }
+        const {history, hist_ts, days_in, days_out} = d;
+        lastChart = {history, hist_ts, days_in, days_out};
+        renderChart();
         lastDataUpdate = new Date();
         delete document.body.dataset.stale;
         document.getElementById('dataWarning').hidden = true;
