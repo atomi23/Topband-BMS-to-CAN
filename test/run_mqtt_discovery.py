@@ -23,9 +23,14 @@ def check(source, build):
     text = source.read_text()
     parts = [
         re.search(r"^#define MAX_BMS \d+", text, re.M).group(),
+        re.search(r"^#define MQTT_RETRY_MS \d+", text, re.M).group(),
         re.search(r"^const char \*FW_VERSION = .*;", text, re.M).group(),
+        re.search(r"^struct BMSData \{.*?^BMSData bms\[MAX_BMS\];", text, re.M | re.S).group(),
+        re.search(r"^struct VictronType \{.*?^} victronData;", text, re.M | re.S).group(),
         re.search(r"^(?:static bool publishHaDiscovery|bool sendHaDiscovery)\(.*?"
                   r"(?=^void handleHaDiscoverySend\()", text, re.M | re.S).group(),
+        re.search(r"^void mqttReconnect\(\) \{.*?^}", text, re.M | re.S).group(),
+        re.search(r"^void sendMqttData\(\) \{.*?^}", text, re.M | re.S).group(),
     ]
     (build / "mqtt_discovery_paths.h").write_text("\n".join(parts))
     binary = build / "mqtt_discovery"
@@ -55,6 +60,21 @@ def check(source, build):
     for operation, expected in (("send", run("send", "three")), ("clear", clear)):
         assert run(operation, "offline") == b"", (source.name, operation)
         assert run(operation, "failed") == expected, (source.name, operation)
+
+    def connect(mac):
+        client_id, on_connect, on_telemetry, data_topic, discovery = run("connect", mac).split(b"\n", 4)
+        assert on_connect == on_telemetry == b"victron/status\tonline\t1", source.name
+        assert data_topic == b"victron/data\t0", source.name
+        assert check_records(discovery, "three", 26) == clear_topics
+        return client_id.decode("ascii")
+
+    macs = ("000101234567", "010101234567", "000101234568")
+    client_ids = [connect(mac) for mac in macs]
+    assert len(set(client_ids)) == len(macs), f"{source.name}: expected distinct client IDs, got {client_ids}"
+    assert all(re.fullmatch(r"[a-zA-Z0-9]{1,23}", client_id) for client_id in client_ids), client_ids
+    assert connect(macs[0]) == client_ids[0], source.name
+    print(f"PASS {source.name}: stable, distinct client IDs {', '.join(client_ids)}; "
+          "status and telemetry topics unchanged")
 
     print(f"PASS {source.name}: publish and clear match the same 104 baseline topics; "
           "payload bytes, retain flags and failure paths unchanged")
