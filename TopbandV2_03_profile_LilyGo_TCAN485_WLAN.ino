@@ -2699,7 +2699,7 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
                     : hrs.toString().padStart(2,'0')+":"+date.getMinutes().toString().padStart(2,'0');
                 const labelW=ctx.measureText(label).width;
                 const right=isLatest?x:x+labelW/2;
-                if(right<=nextClockLabelX){
+                if(isLatest || right<=nextClockLabelX){
                     ctx.fillStyle=hrs===0?'#ccc':'#666';
                     ctx.fillText(label,x,h-bPad+5);
                     nextClockLabelX=right-labelW-6;

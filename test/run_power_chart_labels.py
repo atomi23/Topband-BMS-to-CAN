@@ -41,7 +41,9 @@ setTimeout(() => document.body.setAttribute('data-probe', JSON.stringify({
 </script>"""
 
 # 48 h ending at the 2026-11-29 10:03 UTC sample; both midnights lie inside the window.
-VIEWPORTS = [("390 px phone", {"width": 390, "height": 844}), ("1440 px desktop", {"width": 1440, "height": 900})]
+# At 1052 px the canvas is 1000 px wide and the latest tick lands a rounding error past it.
+VIEWPORTS = [("390 px phone", {"width": 390, "height": 844}), ("1052 px tablet", {"width": 1052, "height": 900}),
+             ("1440 px desktop", {"width": 1440, "height": 900})]
 CLOCK = {"latest": "10:03", "required": {"29.11.", "28.11."}}
 RELATIVE = {"latest": "0 min", "required": set()}
 
