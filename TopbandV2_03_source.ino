@@ -1804,7 +1804,11 @@ void mqttReconnect() {
   if (!g_mqtt_enable || g_mqtt_server == "") return;
   if (!mqtt.connected()) {
     if (retry_pending && millis() - last_fail < MQTT_RETRY_MS) return;
-    if (mqtt.connect("VictronGW", g_mqtt_user.c_str(), g_mqtt_pass.c_str())) {
+    const uint64_t mac = ESP.getEfuseMac();
+    char clientId[sizeof("VictronGW000000000000")];
+    snprintf(clientId, sizeof(clientId), "VictronGW%04X%08X",
+             static_cast<unsigned int>(mac >> 32), static_cast<unsigned int>(mac));
+    if (mqtt.connect(clientId, g_mqtt_user.c_str(), g_mqtt_pass.c_str())) {
       retry_pending = false;
       mqtt.publish("victron/status", "online", true);
       if (false && g_ha_enable) {
