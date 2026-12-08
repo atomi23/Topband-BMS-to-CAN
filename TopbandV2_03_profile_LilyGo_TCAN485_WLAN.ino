@@ -2674,6 +2674,9 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
     }
     ctx.textBaseline='top';
     let nextRelativeLabelX=w;
+    let nextClockLabelX=w;
+    const clockLabelW=Math.max(ctx.measureText('00:00').width,ctx.measureText('00.00.').width)+6;
+    const clockStep=[2,4,6,8,12,24].find(hours=>hours*20*stepX>=clockLabelW)||24;
     for(let i=d.length-1;i>=0;i-=20){
         const x=pad+i*stepX;
         const isLatest=i===d.length-1;
@@ -2690,12 +2693,17 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
         }else{
             const date=new Date((ts-ageMinutes*60)*1000);
             const hrs=date.getHours();
-            if(hrs%2===0 || isLatest){
+            if(hrs%clockStep===0 || isLatest){
                 const label=hrs===0
                     ? date.getDate().toString().padStart(2,'0')+"."+(date.getMonth()+1).toString().padStart(2,'0')+"."
                     : hrs.toString().padStart(2,'0')+":"+date.getMinutes().toString().padStart(2,'0');
-                ctx.fillStyle=hrs===0?'#ccc':'#666';
-                ctx.fillText(label,x,h-bPad+5);
+                const labelW=ctx.measureText(label).width;
+                const right=isLatest?x:x+labelW/2;
+                if(right<=nextClockLabelX){
+                    ctx.fillStyle=hrs===0?'#ccc':'#666';
+                    ctx.fillText(label,x,h-bPad+5);
+                    nextClockLabelX=right-labelW-6;
+                }
             }
         }
     }
