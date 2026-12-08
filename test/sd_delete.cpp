@@ -25,6 +25,7 @@ struct File {
 static struct Card {
   std::set<std::string> files;
   std::set<std::string> directories;
+  std::set<std::string> removeFailures;
 
   File open(const char *path) const {
     File file;
@@ -44,6 +45,7 @@ static struct Card {
     return files.count(path.bytes()) || directories.count(path.bytes());
   }
   bool remove(const String &path) {
+    if (removeFailures.count(path.bytes())) return false;
     return files.erase(path.bytes()) || directories.erase(path.bytes());
   }
 } SD;
@@ -105,6 +107,20 @@ int main(int argc, char **argv) {
   handleSDDelete();
   check(server.status == 200 && !SD.exists("/notes.txt") && SD.exists("/log.csv"),
         "explicit file deletion did not take precedence over the bulk wipe");
+
+  SD.removeFailures = {"/log.csv"};
+  server.args = {{"file", "/log.csv"}};
+  handleSDDelete();
+  if (server.status != 500) std::fprintf(stderr, "Single delete returned HTTP %d\n", server.status);
+  check(server.status == 500 && SD.exists("/log.csv"),
+        "failed single-file removal did not return HTTP 500 with the log still on disk");
+
+  SD.files.insert("/spy.txt");
+  server.args = {{"all", "1"}};
+  handleSDDelete();
+  if (server.status != 500) std::fprintf(stderr, "Partial bulk delete returned HTTP %d\n", server.status);
+  check(server.status == 500 && SD.exists("/log.csv") && !SD.exists("/spy.txt"),
+        "partial bulk removal did not attempt both logs and return HTTP 500");
 
   if (passed) std::printf("PASS %s: bulk wipe removes only firmware logs; empty, error and single-file cases OK\n", source);
   return !passed;
