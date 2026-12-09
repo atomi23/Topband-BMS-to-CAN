@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[1]
-sources = [pathlib.Path(path) for path in sys.argv[1:]] or sorted(root.glob("TopbandV2_03_*.ino"))
+sources = [pathlib.Path(path) for path in sys.argv[1:]] or sorted(root.glob("TopbandV2_04_*.ino"))
 
 passed = True
 with tempfile.TemporaryDirectory(prefix="mqtt-password-") as directory:

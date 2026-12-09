@@ -8,9 +8,9 @@ import tempfile
 
 
 root = pathlib.Path(__file__).resolve().parents[1]
-sources = [pathlib.Path(path) for path in sys.argv[1:]] or sorted(root.glob("TopbandV2_03_*.ino"))
+sources = [pathlib.Path(path) for path in sys.argv[1:]] or sorted(root.glob("TopbandV2_04_*.ino"))
 
-# SHA-256 of sorted topic/payload/retain records captured from 0d5b455.
+# SHA-256 of sorted topic/payload/retain records captured from 0d5b455 (V2.03).
 baseline = {
     "clear": "9c39ff03becdaa8d9708029dc908873cc11a8ecdc75c89fe5f29699709ffde94",
     "summary": "18c97a2111ab29ee03d44fb281ac49d53c45df6b67c3b9687ddffaa095923ff1",
@@ -21,10 +21,12 @@ baseline = {
 
 def check(source, build):
     text = source.read_text()
+    version = re.search(r'^const char \*FW_VERSION = "([^"]+)";', text, re.M)
+    model = f'"mdl":"V{version.group(1)}"'.encode("ascii")
     parts = [
         re.search(r"^#define MAX_BMS \d+", text, re.M).group(),
         re.search(r"^#define MQTT_RETRY_MS \d+", text, re.M).group(),
-        re.search(r"^const char \*FW_VERSION = .*;", text, re.M).group(),
+        version.group(),
         re.search(r"^struct BMSData \{.*?^BMSData bms\[MAX_BMS\];", text, re.M | re.S).group(),
         re.search(r"^struct VictronType \{.*?^} victronData;", text, re.M | re.S).group(),
         re.search(r"^(?:static bool publishHaDiscovery|bool sendHaDiscovery)\(.*?"
@@ -48,6 +50,9 @@ def check(source, build):
         assert len(topics) == len(lines) == 104, (source.name, scenario, len(topics), len(lines))
         assert all(retained == b"1" for _, _, retained in fields), (source.name, scenario)
         assert sum(bool(payload) for _, payload, _ in fields) == populated, (source.name, scenario)
+        assert all(payload.count(model) == 1 for _, payload, _ in fields if payload), (source.name, scenario)
+        lines = [b"\t".join((topic, payload.replace(model, b'"mdl":"V2.03"', 1), retained)) + b"\n"
+                 for topic, payload, retained in fields]
         digest = hashlib.sha256(b"".join(sorted(lines))).hexdigest()
         assert digest == baseline[scenario], (source.name, scenario, digest)
         return topics
@@ -77,7 +82,7 @@ def check(source, build):
           "status and telemetry topics unchanged")
 
     print(f"PASS {source.name}: publish and clear match the same 104 baseline topics; "
-          "payload bytes, retain flags and failure paths unchanged")
+          "firmware model version verified; other payload bytes, retain flags and failure paths unchanged")
 
 
 with tempfile.TemporaryDirectory(prefix="mqtt-discovery-") as directory:
