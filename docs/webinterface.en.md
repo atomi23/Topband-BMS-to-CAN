@@ -4,7 +4,7 @@
 
 [← Documentation overview](../README.en.md)
 
-On this page: [Dashboard](#dashboard) · [Thermostat](#thermostat) · [Status LED](#status-led) · [Sherlock and file manager](#sherlock-and-file-manager)
+On this page: [Dashboard](#dashboard) · [Web UI login (optional)](#web-ui-login-optional) · [Thermostat](#thermostat) · [Status LED](#status-led) · [Sherlock and file manager](#sherlock-and-file-manager)
 
 ## Dashboard
 
@@ -23,6 +23,16 @@ On a timeout or any other error, a **No live data** banner with an orange border
 | ![Settings (MQTT details hidden)](screenshots/v203_settings.png) | ![Mobile](screenshots/v203_mobile.png) |
 
 [Wi-Fi, BMS count and cell count on first start](installation.en.md#first-start) · [MQTT and Home Assistant](mqtt.en.md)
+
+## Web UI login (optional)
+
+On current `main`, the web interface (`MODE_SMART_WIFI`, across all four `.ino` sketches) supports an optional HTTP Basic login. Login is **off by default** — without a stored password, access remains open as before.
+
+- **Setup:** Under **Settings & Tools → WEB UI LOGIN (OPTIONAL)**, enter a password in **New Web UI password** (at most 180 bytes) and apply it with **SAVE & REBOOT**. The username is fixed to `admin`.
+- **Keep or disable:** Leaving the password field blank when saving keeps the current password. Checking **Clear password and disable login** and saving removes the stored password and turns login off again. `/data` never returns the password; changes are accepted only via `POST` from the gateway's own Web UI.
+- **Protected endpoints:** When login is enabled, all 14 dashboard and management routes require authentication (`/`, `/data`, `/save`, `/sim`, BMS service and AutoConfig under `/svc/...`, Home Assistant discovery under `/ha/discovery/...`, and SD file manager and Raw Spy under `/sd/...`). Requests to the WiFiManager portal over the **home Wi-Fi (station network)** — including Wi-Fi setup, restart, erase, and OTA upload (`/u`, rejected before any flash write) — are also protected.
+- **Open setup hotspot:** Requests arriving over the open setup hotspot (`Victron-Gateway-Setup`) are intentionally **not** challenged, so the password is never sent over the open access point and captive-portal redirects continue to work.
+- **Security note:** HTTP Basic Auth sends credentials unencrypted over HTTP. Use Web UI login only on a trusted local network.
 
 ## Thermostat
 
