@@ -39,6 +39,7 @@ struct {
 
 int constrain(int value, int min, int max) { return value < min ? min : value > max ? max : value; }
 void saveHistory(bool) {}
+bool saveWebUiPassword() { return true; }
 void delay(int) {}
 
 const int MAX_BMS = 16;
