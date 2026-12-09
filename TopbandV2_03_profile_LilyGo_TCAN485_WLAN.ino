@@ -2394,6 +2394,7 @@ de:{
 'l-vic':'Victron/Pylon CAN aktivieren','l-mq':'MQTT aktivieren','l-mqfull':'Volle Daten','l-ha':'HA Auto-Discovery','l-ha-send':'HA Discovery senden','l-ha-clear':'HA Discovery aufraeumen','l-sd':'SD Logging aktivieren','l-debug':'Debug aktivieren','l-spy':'Raw Spy aktivieren','l-exp':'Expertenmodus aktivieren','l-easy':'Easy Mode (Auto aus BMS)','l-soc-mode':'SOC Quelle','l-soc-hybrid':'Hybrid (Standard)','l-soc-raw':'Raw BMS','l-soc-calc':'Berechnet','l-maint-en':'Maintenance-Lademodus','l-maint-v':'Maintenance Ziel (V)','l-ab-en':'Auto-Balance Watchdog (30 Tage)','l-bms_count':'BMS Anzahl','l-cell_cfg':'Zellen (0=Auto)','l-ntp':'NTP Server','l-tz':'GMT Offset','l-mq-ip':'MQTT Broker IP','l-mq-port':'MQTT Port','l-mq-user':'MQTT Benutzer','l-mq-pass':'MQTT Passwort','l-thx':'THX an',
 'chart_power':'LEISTUNG (48h)','chart_energy':'ENERGIE (7 Tage)','today':'HEUTE','status':'Status','ok':'OK','no_card':'KEINE KARTE','sys_error':'SYSTEMFEHLER (SD?)','safe_cutoff':'SICHERHEITSABSCHALTUNG AKTIV!',
 'can_error':'CAN FEHLER','sd_write_error':'SD SCHREIBFEHLER','sd_off':'AUS','sd_unsupported':'NICHT UNTERSTUETZT','confirm_expert':'EXPERTENMODUS WARNUNG!','confirm_wipe':'ALLE LOGS LOESCHEN?','no_files':'Keine Dateien gefunden.','sd_delete_error':'SD-Dateien konnten nicht geloescht werden.',
+'sd_list_error':'SD-Dateien konnten nicht geladen werden.',
 'download':'DL','delete':'DEL','delete_file':'Datei loeschen','bms':'BMS','diff':'Diff','soh':'SOH','cells':'Zellen','no_data':'Keine Daten','wipe_sd':'SD LOESCHEN',
 'l-svc':'BMS Service / Diagnose','l-svc-bms':'BMS ID','l-svc-cellbuf':'Buffer Zelle (mV)','l-svc-packbuf':'Buffer Pack (V)','l-svc-tempbuf':'Buffer Temp (C)','l-svc-currbuf':'Buffer Strom (%)','l-svc-read':'Lesen','l-svc-settime':'Uhr setzen','l-svc-apply':'AutoCfg uebernehmen',
 'svc_ready':'Bereit','svc_reading':'Lese Service-Daten ...','svc_read_ok':'Service-Daten geladen','svc_read_fail':'Service-Lesen fehlgeschlagen','svc_set':'Setze BMS-Uhr ...','svc_set_ok':'BMS-Uhr aktualisiert','svc_set_fail':'Uhr setzen fehlgeschlagen','svc_apply':'Wende Auto-Config an ...','svc_apply_ok':'Auto-Config angewendet','svc_apply_fail':'Auto-Config fehlgeschlagen','ha_send_ok':'HA Discovery gesendet','ha_send_fail':'HA Discovery senden fehlgeschlagen','ha_clear_ok':'HA Discovery aufgeraeumt','ha_clear_fail':'HA Discovery aufraeumen fehlgeschlagen','svc_apply_hint':'Easy-Wizard hat Laufzeitwerte gesetzt. Bitte SPEICHERN & NEUSTART fuer Persistenz.','wiz_title':'Ersteinrichtung','wiz_text':'Wizard: Protokoll/MQTT setzen. Batterie-Schutzwerte bleiben feste Standardwerte, ausser im Expertenmodus.','wiz_auto':'Standard (Fixwerte)','wiz_reco':'Standard (Fixwerte)','wiz_expert':'Experte (manuell)','wiz_bms':'Wie viele BMS?','wiz_cells_q':'Zellenzahl (0=Auto)','wiz_mqtt':'MQTT nutzen?','wiz_mq_ip':'MQTT Broker IP','wiz_mq_port':'MQTT Port','wiz_mq_user':'MQTT Benutzer','wiz_mq_pass':'MQTT Passwort','wiz_apply':'Wizard anwenden','wiz_skip_btn':'Wizard ueberspringen','wiz_done_auto':'Auto-Profil gesetzt. Bitte SPEICHERN & NEUSTART.','wiz_done_reco':'Standardprofil gesetzt. Bitte SPEICHERN & NEUSTART.','wiz_done_expert':'Expertenprofil gesetzt. Bitte SPEICHERN & NEUSTART.','wiz_skip':'Wizard uebersprungen. Du kannst Expert Mode oder manuell nutzen.'
@@ -2405,6 +2406,7 @@ en:{
 'l-vic':'Enable Victron/Pylon CAN','l-mq':'Enable MQTT','l-mqfull':'Full Data','l-ha':'HA Auto-Discovery','l-ha-send':'Send HA Discovery','l-ha-clear':'Clear HA Discovery','l-sd':'Enable SD Logging','l-debug':'Enable Debug','l-spy':'Enable Raw Spy','l-exp':'Enable Expert Mode','l-easy':'Easy Mode (Auto from BMS)','l-soc-mode':'SOC Source','l-soc-hybrid':'Hybrid (Default)','l-soc-raw':'Raw BMS','l-soc-calc':'Calculated','l-maint-en':'Maintenance Charge Mode','l-maint-v':'Maintenance Target (V)','l-ab-en':'Auto Balance Watchdog (30 days)','l-bms_count':'BMS Count','l-cell_cfg':'Cells (0=Auto)','l-ntp':'NTP Server','l-tz':'GMT Offset','l-mq-ip':'MQTT Broker IP','l-mq-port':'MQTT Port','l-mq-user':'MQTT User','l-mq-pass':'MQTT Password','l-thx':'THX to',
 'chart_power':'POWER (48h)','chart_energy':'ENERGY (7 Days)','today':'TODAY','status':'Status','ok':'OK','no_card':'NO CARD','sys_error':'SYSTEM ERROR (SD?)','safe_cutoff':'SAFETY CUTOFF ACTIVE!',
 'can_error':'CAN ERROR','sd_write_error':'SD WRITE ERROR','sd_off':'OFF','sd_unsupported':'NOT SUPPORTED','confirm_expert':'EXPERT MODE WARNING!','confirm_wipe':'DELETE ALL LOGS?','no_files':'No files found.','sd_delete_error':'Could not delete SD files.',
+'sd_list_error':'Could not load SD files.',
 'download':'DL','delete':'DEL','delete_file':'Delete file','bms':'BMS','diff':'Diff','soh':'SOH','cells':'Cells','no_data':'No data','wipe_sd':'WIPE SD',
 'l-svc':'BMS Service / Diagnostics','l-svc-bms':'BMS ID','l-svc-cellbuf':'Buffer Cell (mV)','l-svc-packbuf':'Buffer Pack (V)','l-svc-tempbuf':'Buffer Temp (C)','l-svc-currbuf':'Buffer Current (%)','l-svc-read':'Read','l-svc-settime':'Set Time','l-svc-apply':'Apply AutoCfg',
 'svc_ready':'Ready','svc_reading':'Reading service data ...','svc_read_ok':'Service data loaded','svc_read_fail':'Service read failed','svc_set':'Setting BMS time ...','svc_set_ok':'BMS time updated','svc_set_fail':'Time set failed','svc_apply':'Applying auto config ...','svc_apply_ok':'Auto config applied','svc_apply_fail':'Auto config failed','ha_send_ok':'HA discovery sent','ha_send_fail':'HA discovery send failed','ha_clear_ok':'HA discovery cleared','ha_clear_fail':'HA discovery clear failed','svc_apply_hint':'Easy wizard applied runtime values. Please SAVE REBOOT to persist.','wiz_title':'First setup','wiz_text':'Wizard sets protocol/MQTT. Battery protection values stay fixed defaults unless Expert mode is enabled.','wiz_auto':'Standard (fixed)','wiz_reco':'Standard (fixed)','wiz_expert':'Expert (manual)','wiz_bms':'How many BMS?','wiz_cells_q':'Cell count (0=Auto)','wiz_mqtt':'Use MQTT?','wiz_mq_ip':'MQTT Broker IP','wiz_mq_port':'MQTT Port','wiz_mq_user':'MQTT User','wiz_mq_pass':'MQTT Password','wiz_apply':'Apply wizard','wiz_skip_btn':'Skip wizard','wiz_done_auto':'Auto profile applied. Please SAVE REBOOT.','wiz_done_reco':'Standard profile applied. Please SAVE REBOOT.','wiz_done_expert':'Expert profile selected. Please SAVE REBOOT.','wiz_skip':'Wizard skipped. You can use Expert Mode or manual settings.'
@@ -2434,7 +2436,7 @@ function updateSettingsSave(){
   settingsSave.textContent = T(initDone ? 'save_settings' : 'settings_loading');
 }
 function updateText(){updateSettingsSave();const b=document.getElementById('btnLang');if(b)b.innerText=lang.toUpperCase();const t=TR[lang];for(const k in t){const e=document.getElementById(k);if(e)e.innerHTML=t[k];}const ct=document.getElementById('chartTitle');if(ct)ct.innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');const ce=document.getElementById('canErr');if(ce)ce.innerText=T('can_error');const se=document.getElementById('sysErr');if(se)se.innerText=T('sys_error');const sf=document.getElementById('safeErr');if(sf)sf.innerText=T('safe_cutoff');const wb=document.getElementById('btn-wipe');if(wb)wb.innerText=T('wipe_sd');const ss=document.getElementById('svc_stat');if(ss&&!svcLast)ss.innerText=T('svc_ready');}
-function toggleLang(){lang=(lang==='de'?'en':'de');updateText();if(document.body.hasAttribute('data-stale')) updateDataWarning();}
+function toggleLang(){lang=(lang==='de'?'en':'de');updateText();renderSDStatus();if(document.body.hasAttribute('data-stale')) updateDataWarning();}
 function toggleDetails(el){if(!editMode){let det=el.parentElement.querySelector('.b-det');if(det)det.style.display=(det.style.display==='none'?'block':'none')}}
 function toggleChartMode(){chartMode=(chartMode==='power')?'energy':'power';document.getElementById('chartTitle').innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderChart();update()}
 function toggleExp(el){let box=document.getElementById('exp_box');if(el.checked){if(confirm(T('confirm_expert'))){document.getElementById('i_easy').checked=false;box.style.display='block'}else{el.checked=false;box.style.display='none'}}else{box.style.display='none'}}
@@ -2608,7 +2610,42 @@ async function deleteSD(url, reloadPage = false){
   if(reloadPage) location.reload();
   else loadFiles();
 }
-function loadFiles(){fetch('/sd/list').then(r=>r.json()).then(files=>{let t=document.getElementById('fileTable');t.innerHTML="";if(files.length===0){t.innerHTML=`<tr><td colspan='3'>${T('no_files')}</td></tr>`;return}files.forEach(f=>{let sz=(f.size/1024).toFixed(1)+" KB";t.innerHTML+=`<tr><td>${f.name}</td><td>${sz}</td><td><button type='button' class='btn' onclick="window.open('/sd/download?file=/${f.name}')">${T('download')}</button> <button type='button' class='btn' style='background:#ef4444;' onclick="if(confirm('${T('delete_file')}: ${f.name}?')) deleteSD('/sd/clear?file=/${f.name}')">${T('delete')}</button></td></tr>`})})}
+let sdStatus = null;
+let sdListState = 'idle';
+let sdListRequest = null;
+function renderSDStatus(){
+  if(!sdStatus) return;
+  const listError = sdListState === 'error' && (sdStatus === 'ok' || sdStatus === 'sd_write_error');
+  const status = document.getElementById('sd_stat');
+  status.innerText = T('status') + ': ' + T(listError ? 'sd_list_error' : sdStatus);
+  status.style.color = listError ? '#f87171' : '#aaa';
+}
+async function loadFiles(){
+  sdListRequest?.abort();
+  const request = new AbortController();
+  sdListRequest = request;
+  const t = document.getElementById('fileTable');
+  try {
+    const response = await fetch('/sd/list', {cache:'no-store', signal:request.signal});
+    if(!response.ok) throw new Error('HTTP ' + response.status);
+    const files = await response.json();
+    if(!Array.isArray(files)) throw new Error('Invalid SD file list');
+    if(sdListRequest !== request) return;
+    t.innerHTML = "";
+    if(files.length === 0) t.innerHTML = `<tr><td colspan='3'>${T('no_files')}</td></tr>`;
+    files.forEach(f=>{let sz=(f.size/1024).toFixed(1)+" KB";t.innerHTML+=`<tr><td>${f.name}</td><td>${sz}</td><td><button type='button' class='btn' onclick="window.open('/sd/download?file=/${f.name}')">${T('download')}</button> <button type='button' class='btn' style='background:#ef4444;' onclick="if(confirm('${T('delete_file')}: ${f.name}?')) deleteSD('/sd/clear?file=/${f.name}')">${T('delete')}</button></td></tr>`})
+    sdListState = 'ready';
+  } catch {
+    if(sdListRequest !== request) return;
+    t.innerHTML = "";
+    sdListState = 'error';
+  } finally {
+    if(sdListRequest === request) {
+      sdListRequest = null;
+      renderSDStatus();
+    }
+  }
+}
 function svcGetId(){const el=document.getElementById('svc_bms');if(!el)return 0;return parseInt(el.value||'0',10)||0}
 function svcBufQS(){const c=document.getElementById('svc_buf_cell_mv')?.value||'20';const p=document.getElementById('svc_buf_pack_v')?.value||'0.3';const t=document.getElementById('svc_buf_temp_c')?.value||'2';const k=document.getElementById('svc_buf_curr_pct')?.value||'10';return `buf_cell_mv=${encodeURIComponent(c)}&buf_pack_v=${encodeURIComponent(p)}&buf_temp_c=${encodeURIComponent(t)}&buf_curr_pct=${encodeURIComponent(k)}`}
 function svcSyncOptions(cnt){const el=document.getElementById('svc_bms');if(!el||!Number.isFinite(cnt)||cnt<1||el.options.length===cnt)return;const cur=el.value;el.innerHTML='';for(let i=0;i<cnt;i++){const o=document.createElement('option');o.value=String(i);o.textContent='BMS '+i;el.appendChild(o)}if(cur!==''&&parseInt(cur,10)<cnt)el.value=cur}
@@ -2819,14 +2856,15 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
         else if(th == "4") { document.body.className = 'theme-cyber'; } else if(th == "6") { document.body.className = 'theme-custom'; document.getElementById('editBtn').style.display='inline-block'; enableDrag(); } else { document.body.className = ''; document.getElementById('editBtn').style.display='none'; }
         if(d.can_error) { document.getElementById('canErr').style.display='block'; document.getElementById('canErr').innerText=T('can_error')+': '+d.can_status; } else document.getElementById('canErr').style.display='none';
         const sdRequested = d.config && (d.config.sd || d.config.spy);
-        const sdStatus = !d.sd_supported ? 'sd_unsupported' : d.sd_err ? 'sd_write_error' :
+        sdStatus = !d.sd_supported ? 'sd_unsupported' : d.sd_err ? 'sd_write_error' :
                          d.sd_ok ? 'ok' : sdRequested ? 'no_card' : 'sd_off';
         const sdAlarm = sdStatus === 'sd_write_error' || sdStatus === 'no_card';
         const sdError = document.getElementById('sysErr');
         sdError.style.display = sdAlarm ? 'block' : 'none';
         if(sdAlarm) sdError.innerText = T(sdStatus);
         const safeEl=document.getElementById('safeErr'); if(d.safe_lock){ safeEl.style.display='block'; safeEl.innerText=T('safe_cutoff')+(d.alarm&&d.alarm!=='OK'?': '+d.alarm:''); } else safeEl.style.display='none';
-        document.getElementById('sd_stat').innerText = T('status') + ": " + T(sdStatus);
+        renderSDStatus();
+        if(d.sd_supported && d.sd_ok && sdListState !== 'ready' && !sdListRequest) loadFiles();
         document.getElementById('log').innerHTML=d.log;
         for(const id of ['i_sd', 'i_spy']) {
             const checkbox = document.getElementById(id);
@@ -2873,7 +2911,6 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
             document.getElementById('i_mq_en').checked = d.config.mq_en; document.getElementById('i_mq_full').checked = d.config.mq_full; 
             document.getElementById('i_ha_en').checked = d.config.ha_en; document.getElementById('i_mq_ip').value = d.config.mq_ip;
             document.getElementById('i_mq_pt').value = d.config.mq_pt; document.getElementById('i_mq_us').value = d.config.mq_us;
-            if(d.sd_ok) loadFiles();
             initDone = true;
             updateSettingsSave();
         }

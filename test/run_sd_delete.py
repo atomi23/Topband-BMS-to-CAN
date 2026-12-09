@@ -53,6 +53,47 @@ addEventListener('DOMContentLoaded', async () => {
 </script>"""
 
 
+LIST_PROBE = """<script>
+const {readings, empty} = %s;
+Object.assign(readings, {sd_ok: true, sd_supported: true});
+let listRequests = 0;
+const unexpectedRequests = [];
+const errors = [];
+addEventListener('unhandledrejection', event => errors.push(String(event.reason)));
+window.fetch = async url => {
+  if (url === '/data') return {ok: true, json: async () => structuredClone(readings)};
+  if (url === '/sd/list') {
+    listRequests++;
+    if (!empty) {
+      if (listRequests === 1) return {ok: false, status: 503, json: async () => []};
+      if (listRequests === 2) throw new TypeError('Failed to fetch');
+      if (listRequests === 3) return {ok: true, json: async () => JSON.parse('invalid JSON')};
+    }
+    return {ok: true, json: async () => empty ? [] : [{name: 'log.csv', size: 1024}]};
+  }
+  unexpectedRequests.push(url);
+};
+addEventListener('DOMContentLoaded', async () => {
+  const settings = document.getElementById('l-set').parentElement;
+  settings.open = true;
+  const states = [];
+  for (let i = 0; i < (empty ? 2 : 5); i++) {
+    update();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    states.push({
+      status: document.getElementById('sd_stat').innerText,
+      files: document.querySelector('#fileTable td')?.innerText || '',
+      listRequests
+    });
+  }
+  document.body.dataset.probe = JSON.stringify({
+    states, errors, unexpectedRequests, settingsOpen: settings.open,
+    reloaded: performance.getEntriesByType('navigation')[0].type === 'reload'
+  });
+});
+</script>"""
+
+
 def check_dashboard(source, text, build):
     html = dashboard_html(text)
     data = json.loads(firmware_data(text, build))
@@ -66,6 +107,22 @@ def check_dashboard(source, text, build):
             print(f"PASS {source.name}: {action} HTTP 500 shows an SD panel error without refreshing")
         else:
             print(f"FAIL {source.name}: {action} HTTP 500 should show an SD panel error without refreshing: {result}")
+            failed = True
+    list_error = {"status": "Status: SD-Dateien konnten nicht geladen werden.", "files": ""}
+    recovered = {"status": "Status: OK", "files": "log.csv", "listRequests": 4}
+    empty_list = {"status": "Status: OK", "files": "Keine Dateien gefunden.", "listRequests": 1}
+    for empty, expected, label in [
+        (False, [dict(list_error, listRequests=i) for i in range(1, 4)] + [recovered] * 2,
+         "HTTP/network/JSON failures show an error and recover without reloading"),
+        (True, [empty_list] * 2, "a successful empty list shows no files without retrying"),
+    ]:
+        result = browser_probe(build / f"list-{empty}.html", html,
+                               json.dumps({"readings": data, "empty": empty}), LIST_PROBE)
+        if result == {"states": expected, "errors": [], "unexpectedRequests": [],
+                      "settingsOpen": True, "reloaded": False}:
+            print(f"PASS {source.name}: {label}")
+        else:
+            print(f"FAIL {source.name}: {label}: {result}")
             failed = True
     return not failed
 
