@@ -10,6 +10,10 @@ bool operator!=(const String &left, const String &right) { return left.bytes() !
 
 enum HTTPMethod { HTTP_ANY, HTTP_GET, HTTP_POST };
 enum HTTPAuthMethod { BASIC_AUTH };
+struct {
+  const char *softAPIP() const { return "192.168.4.1"; }
+} WiFi;
+
 struct Middleware {
   using Callback = std::function<bool()>;
   using Function = std::function<bool(struct WebServer &, Callback)>;
@@ -20,7 +24,8 @@ struct WebServer {
   std::map<std::pair<std::string, HTTPMethod>, THandlerFunction> uploads;
   Middleware::Function middleware;
   std::map<std::string, String> args;
-  std::string user, password, challenge;
+  std::string user, password, challenge, localAddress = WiFi.softAPIP();
+  String host = "gateway.test";
   String origin;
   HTTPMethod verb;
   int status;
@@ -51,7 +56,9 @@ struct WebServer {
     send(401);
   }
   HTTPMethod method() const { return verb; }
-  String hostHeader() const { return "gateway.test"; }
+  WebServer &client() { return *this; }
+  const std::string &localIP() const { return localAddress; }
+  String hostHeader() const { return host; }
   String header(const char *name) const { return std::string(name) == "Origin" ? origin : String(); }
   bool hasArg(const char *name) const { return args.count(name); }
   String arg(const char *name) const { return hasArg(name) ? args.at(name) : String(); }
@@ -99,6 +106,7 @@ public:
     for (const char *path : {"/", "/wifi", "/wifisave", "/restart", "/erase", "/update"}) {
       server->on(path, [this]() { ++server->calls; server->send(200); });
     }
+    server->on("/generate_204", [this]() { server->send(302); });
     server->on("/u", HTTP_POST, [this]() { handleUpdateDone(); }, [this]() { handleUpdating(); });
   }
 
@@ -121,18 +129,32 @@ void checkPortal(bool enabled, const char *password) {
     {"/", HTTP_GET}, {"/wifi", HTTP_GET}, {"/wifisave", HTTP_POST},
     {"/restart", HTTP_GET}, {"/erase", HTTP_GET}, {"/update", HTTP_GET}, {"/u", HTTP_POST},
   };
+  wm.server->host = "connectivitycheck.example";
+  wm.server->request("/generate_204", HTTP_GET);
+  assert(wm.server->status == 302 && wm.server->authChecks == 0 && wm.server->challenge.empty());
   for (const auto &route : requests) {
+    wm.server->localAddress = WiFi.softAPIP();
     const int before = wm.server->calls;
+    const int uploads = wm.uploadCalls;
+    const int expectedUploads = std::string(route.first) == "/u" ? 1 : 0;
+    wm.server->request(route.first, route.second);
+    assert(wm.server->status == 200 && wm.server->calls == before + 1);
+    assert(wm.server->authChecks == 0 && wm.server->challenge.empty());
+    assert(wm.uploadCalls == uploads + expectedUploads);
+
+    wm.server->localAddress = "192.168.1.12";
     if (enabled) {
       wm.server->request(route.first, route.second);
-      assert(wm.server->status == 401 && wm.server->calls == before && wm.uploadCalls == 0);
+      assert(wm.server->status == 401 && wm.server->challenge == "Topband");
+      assert(wm.server->calls == before + 1 && wm.uploadCalls == uploads + expectedUploads);
       wm.server->request(route.first, route.second, "admin", "wrong");
-      assert(wm.server->status == 401 && wm.server->calls == before && wm.uploadCalls == 0);
+      assert(wm.server->status == 401 && wm.server->challenge == "Topband");
+      assert(wm.server->calls == before + 1 && wm.uploadCalls == uploads + expectedUploads);
     }
     wm.server->request(route.first, route.second, enabled ? "admin" : "", password);
-    assert(wm.server->status == 200 && wm.server->calls == before + 1);
+    assert(wm.server->status == 200 && wm.server->calls == before + 2);
+    assert(wm.uploadCalls == uploads + 2 * expectedUploads);
   }
-  assert(wm.uploadCalls == 1);
 }
 
 int main() {
@@ -180,7 +202,7 @@ int main() {
     assert(server.challenge.empty() && server.calls == before + 1);
   }
   std::cout << "PASS all 14 routes challenge missing/wrong credentials and dispatch only with admin login\n";
-  std::cout << "PASS provisioning portal guards Wi-Fi setup, restart/erase and OTA, including before upload writes\n";
+  std::cout << "PASS setup hotspot does not challenge or interrupt captive redirects; station portal protects routes and OTA upload writes\n";
 
   server.args = {{"web_pw", ""}};
   server.request("/save", HTTP_POST, "admin", first);

@@ -3070,16 +3070,20 @@ static WebServer::THandlerFunction withWebUiLogin(WebServer::THandlerFunction ha
 }
 
 class GatewayWiFiManager : public WiFiManager {
+  static bool isStationRequest(WebServer &http) {
+    return http.client().localIP() != WiFi.softAPIP();
+  }
+
 public:
   void protectPortal() {
     if (!g_web_ui_pass.length()) return;
     setWebServerCallback([this]() {
       server->addMiddleware([](WebServer &http, Middleware::Callback next) {
-        return requireWebUiLogin(http) && next();
+        return (!isStationRequest(http) || requireWebUiLogin(http)) && next();
       });
       // Upload callbacks run before middleware; register the guarded OTA upload first.
       server->on("/u", HTTP_POST, [this]() { handleUpdateDone(); }, [this]() {
-        if (hasWebUiAccess(*server)) handleUpdating();
+        if (!isStationRequest(*server) || hasWebUiAccess(*server)) handleUpdating();
       });
     });
   }
