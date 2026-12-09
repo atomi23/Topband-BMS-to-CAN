@@ -2738,10 +2738,34 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
         ctx.strokeStyle = '#333'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(pad, getY(0)); ctx.lineTo(w, getY(0)); ctx.stroke(); ctx.beginPath(); ctx.moveTo(pad, getY(maxVal)); ctx.lineTo(w, getY(maxVal)); ctx.stroke();
         ctx.fillStyle = '#aaa'; ctx.textAlign='right'; ctx.font='10px sans-serif'; ctx.fillText(maxVal.toFixed(1)+" kWh", pad-5, getY(maxVal)+3); ctx.fillText("0", pad-5, getY(0)+3);
         const barW = (w-pad)/7; const barGap = 4; const subBarW = (barW - barGap*2)/2;
+        const labels = [];
+        ctx.textAlign = 'center';
+        const addLabel = (value, x, y) => {
+            if(!(value>0.1)) return;
+            const text = value.toFixed(1);
+            const m = ctx.measureText(text);
+            labels.push({text, x, y, left:x-m.actualBoundingBoxLeft, right:x+m.actualBoundingBoxRight,
+                ascent:m.actualBoundingBoxAscent, descent:m.actualBoundingBoxDescent});
+        };
         for(let i=0; i<7; i++) {
-            let xBase = pad + ((6-i) * barW) + barGap; let hIn = (h-bPad) - getY(din[i]); ctx.fillStyle = '#10b981'; ctx.fillRect(xBase, getY(din[i]), subBarW, hIn); if(din[i]>0.1) { ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.fillText(din[i].toFixed(1), xBase+subBarW/2, getY(din[i])-2); }
-            let hOut = (h-bPad) - getY(dout[i]); ctx.fillStyle = '#f59e0b'; ctx.fillRect(xBase + subBarW, getY(dout[i]), subBarW, hOut); if(dout[i]>0.1) { ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.fillText(dout[i].toFixed(1), xBase+subBarW+subBarW/2, getY(dout[i])-2); }
-            ctx.fillStyle = '#999'; ctx.textAlign='center'; let label = (i==0) ? T('today') : "-"+i; ctx.fillText(label, xBase + subBarW, h-5);
+            const xBase = pad + ((6-i) * barW) + barGap;
+            const yIn = getY(din[i]), yOut = getY(dout[i]);
+            ctx.fillStyle = '#10b981'; ctx.fillRect(xBase, yIn, subBarW, h-bPad-yIn);
+            ctx.fillStyle = '#f59e0b'; ctx.fillRect(xBase + subBarW, yOut, subBarW, h-bPad-yOut);
+            addLabel(din[i], xBase+subBarW/2, yIn-2);
+            addLabel(dout[i], xBase+subBarW+subBarW/2, yOut-2);
+            ctx.fillStyle = '#999'; let label = (i==0) ? T('today') : "-"+i; ctx.fillText(label, xBase + subBarW, h-5);
+        }
+        const placed = [];
+        ctx.fillStyle = '#fff';
+        for(const label of labels.sort((a,b) => b.y-a.y)) {
+            let clash;
+            while((clash = placed.find(other => label.left<other.right && other.left<label.right
+                && label.y-label.ascent<other.y+other.descent && other.y-other.ascent<label.y+label.descent))) {
+                label.y = clash.y-clash.ascent-label.descent-2;
+            }
+            ctx.fillText(label.text, label.x, label.y);
+            placed.push(label);
         }
     }
     const packMarkup = new WeakMap();
