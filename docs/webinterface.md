@@ -4,7 +4,7 @@
 
 [← Dokumentationsübersicht](../README.md)
 
-Auf dieser Seite: [Dashboard](#dashboard) · [Thermostat](#thermostat) · [Status-LED](#status-led) · [Sherlock und Dateimanager](#sherlock-und-dateimanager)
+Auf dieser Seite: [Dashboard](#dashboard) · [Web-Login (optional)](#web-login-optional) · [Thermostat](#thermostat) · [Status-LED](#status-led) · [Sherlock und Dateimanager](#sherlock-und-dateimanager)
 
 ## Dashboard
 
@@ -23,6 +23,16 @@ Bei einem Timeout oder einem anderen Fehler erscheint oben der Warnhinweis **Kei
 | ![Einstellungen (MQTT-Daten ausgeblendet)](screenshots/v203_settings.png) | ![Mobilansicht](screenshots/v203_mobile.png) |
 
 [WLAN, BMS-Anzahl und Zellanzahl beim ersten Start](installation.md#erster-start) · [MQTT und Home Assistant](mqtt.md)
+
+## Web-Login (optional)
+
+Im aktuellen `main` bietet das Webinterface (`MODE_SMART_WIFI`, alle vier `.ino`-Sketches) einen optionalen HTTP-Basic-Login. Standardmäßig ist der Login **deaktiviert** – ohne gespeichertes Passwort bleibt der Zugriff unverändert offen.
+
+- **Einrichten:** Unter **Einstellungen & Tools → WEB-LOGIN (OPTIONAL)** im Feld **Neues Web-Passwort** ein Passwort (maximal 180 Bytes) eintragen und mit **SPEICHERN & NEUSTART** übernehmen. Der Benutzername lautet fest `admin`.
+- **Beibehalten oder deaktivieren:** Bleibt das Passwortfeld beim Speichern leer, bleibt das bestehende Passwort erhalten. Mit **Passwort löschen und Login deaktivieren** wird das gespeicherte Passwort entfernt und der Login wieder ausgeschaltet. `/data` gibt das Passwort nie zurück; Änderungen sind nur per `POST` direkt aus dem Webinterface des Gateways möglich.
+- **Geschützte Bereiche:** Bei aktivem Login erfordern alle 14 Dashboard- und Verwaltungsrouten eine Anmeldung (`/`, `/data`, `/save`, `/sim`, BMS-Service und AutoConfig unter `/svc/...`, Home-Assistant-Discovery unter `/ha/discovery/...` sowie Dateimanager und Raw Spy unter `/sd/...`). Auch Anfragen an das WiFiManager-Portal über das **Heim-WLAN (Station-Netzwerk)** – einschließlich WLAN-Einrichtung, Neustart, Zurücksetzen und OTA-Upload (`/u`, wird vor jedem Flash-Schreibvorgang abgelehnt) – sind geschützt.
+- **Offener Setup-Hotspot:** Anfragen über den offenen Setup-Hotspot (`Victron-Gateway-Setup`) werden bewusst **nicht** abgefragt, damit das Passwort nicht über den offenen Access Point gesendet wird und Captive-Portal-Weiterleitungen weiter funktionieren.
+- **Sicherheitshinweis:** HTTP Basic Auth überträgt Zugangsdaten über HTTP unverschlüsselt. Verwende den Web-Login daher nur in einem vertrauenswürdigen lokalen Netzwerk.
 
 ## Thermostat
 
