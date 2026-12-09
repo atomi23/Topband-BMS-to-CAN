@@ -224,6 +224,22 @@ def check(browser, source, build):
     tab.clock.run_for(2000)
     tab.wait_for_selector("body[data-probe]", state="attached")
     probe = json.loads(tab.get_attribute("body", "data-probe"))
+    tab.locator("#editBtn").click()
+    tab.locator("#btnView").click()
+    tab.wait_for_function("!dataRequestPending", polling=0.05)
+    editing_before_theme_change = tab.evaluate("editMode && document.body.classList.contains('edit-active')")
+    tab.locator("#i_theme").select_option("3", force=True)
+    tab.clock.run_for(2000)
+    tab.wait_for_function("!dataRequestPending", polling=0.05)
+    changed_theme = tab.evaluate("""({
+        editMode,
+        liveTheme: document.body.classList.contains('theme-live'),
+        edit: editState(),
+    })""")
+    details = tab.locator("#bms-1 .b-det")
+    details_before_click = details.is_visible()
+    tab.locator("#bms-1 .list-head-grid").click()
+    details_after_click = details.is_visible()
     tab.close()
     failures = [f"script error: {err}" for err in probe["errors"]]
 
@@ -266,10 +282,16 @@ def check(browser, source, build):
     if not (toggle["listOrderOk"] and toggle["gridOrderOk"]):
         failures.append(f"view toggle after drag: card order lost: {toggle}")
 
+    if (not editing_before_theme_change or not changed_theme["liveTheme"]
+            or changed_theme["editMode"] or any(changed_theme["edit"].values())):
+        failures.append(f"theme changed away from Custom: expected Edit to end, got {changed_theme}")
+    if details_before_click or not details_after_click:
+        failures.append("theme changed away from Custom: list-view BMS details did not open on click")
+
     if failures:
         print(f"FAIL {source.name}: " + "; ".join(failures))
         return False
-    print(f"PASS {source.name}: Custom drag requires Edit across polls, preserves card order and live 48h/7D charts")
+    print(f"PASS {source.name}: Custom drag requires Edit across polls, preserves card order and live 48h/7D charts, and exits Edit when leaving Custom")
     return True
 
 
