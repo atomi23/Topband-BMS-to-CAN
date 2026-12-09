@@ -289,7 +289,7 @@ setTimeout(() => {
 </script>"""
 
 
-def firmware_data(text, build, partial=False, sd_cases=False):
+def firmware_data(text, build, partial=False, sd_cases=False, web_password=None):
     parts = [
         re.search(r"^#define BOARD_\w+", text, re.M).group(),
         re.search(r"^#if defined\(BOARD_LILYGO\).*?^#endif", text, re.M | re.S).group(),
@@ -310,7 +310,8 @@ def firmware_data(text, build, partial=False, sd_cases=False):
     subprocess.run(["c++", "-std=c++11", "-Wall", "-Wextra", "-Werror", "-Wno-parentheses",
                     "-I", str(build), str(root / "test/dashboard_data.cpp"), "-o", str(binary)], check=True)
     args = ["sd"] if sd_cases else ["partial"] if partial else []
-    return subprocess.check_output([str(binary), *args], text=True)
+    env = None if web_password is None else {**os.environ, "TOPBAND_TEST_WEB_PASSWORD": web_password}
+    return subprocess.check_output([str(binary), *args], text=True, env=env)
 
 
 def dashboard_html(text):

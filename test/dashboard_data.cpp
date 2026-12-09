@@ -1,6 +1,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdint>
+#include <cstdlib>
 #include <cstdio>
 #include <ctime>
 #include <iostream>
@@ -79,11 +80,12 @@ bool g_victron_enable = true, g_runtime_proto_uv_hit, g_maint_charge_mode,
     g_mqtt_enable, g_mqtt_full, g_ha_enable, g_auto_balance_enable, g_easy_mode,
     g_setup_done = true, can_error_flag, sd_ok, sd_error_flag, simulation_active;
 String g_ntp_server = "pool.ntp.org", g_mqtt_server = "broker",
-    g_mqtt_user, debug_log, debug_can_status = "CAN OK";
+    g_mqtt_user, g_web_ui_pass, debug_log, debug_can_status = "CAN OK";
 
 #include "dashboard_data_paths.h"
 
 int main(int argc, char **argv) {
+  if (const char *password = std::getenv("TOPBAND_TEST_WEB_PASSWORD")) g_web_ui_pass = password;
   if (argc > 1 && std::string(argv[1]) == "sd") {
     initSD();
     handleData();

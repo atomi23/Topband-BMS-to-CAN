@@ -164,6 +164,7 @@ void mqttReconnect();
 
 #ifdef MODE_SMART_WIFI
   WebServer server(80);
+  String g_web_ui_pass;
   WiFiClient espClient;
   PubSubClient mqtt(espClient);
   Preferences histStore;
@@ -2185,8 +2186,33 @@ void handleServiceBmsDiag() {
 }
 
 void handleSim() { if (server.hasArg("act")) simulation_active = (server.arg("act") == "1"); server.send(200); }
+static bool saveWebUiPassword() {
+  if (server.method() != HTTP_POST) return true;
+  const bool clear = server.hasArg("web_pw_clear");
+  const String password = server.arg("web_pw");
+  if (!clear && !password.length()) return true;
+
+  const String origin = server.header("Origin");
+  if (origin.length() && origin != "http://" + server.hostHeader() && origin != "https://" + server.hostHeader()) {
+    server.send(403, "text/plain", "Password changes must come from the gateway's own Web UI");
+    return false;
+  }
+  if (!clear && password.length() > 180) {
+    server.send(400, "text/plain", "Web UI password must be at most 180 bytes");
+    return false;
+  }
+  const bool saved = clear ? (!g_web_ui_pass.length() || preferences.remove("web_pw"))
+                           : preferences.putString("web_pw", password) == password.length();
+  if (!saved) {
+    server.send(500, "text/plain", "Could not save Web UI password");
+    return false;
+  }
+  return true;
+}
+
 void handleSave() {
   saveHistory(true); delay(100); preferences.begin("gateway", false); 
+  if (!saveWebUiPassword()) { preferences.end(); return; }
   if (server.hasArg("cnt")) g_bms_count = constrain(server.arg("cnt").toInt(), 1, MAX_BMS);
   if (server.hasArg("cells")) g_force_cell_count = server.arg("cells").toInt();
   if (server.hasArg("soc_mode")) g_soc_source_mode = server.arg("soc_mode").toInt();
@@ -2374,6 +2400,10 @@ body[data-stale] :is(#mainGrid,#canErr,#sysErr,#safeErr,#v_chg,#v_dis,#v_t_chg,#
 <div style="grid-column:1/-1;font-weight:bold;margin-top:10px;" id="l-general">GENERAL</div><div><label class="field-lbl" id="l-bms_count">BMS Count</label><input type="number" name="cnt" id="i_cnt" class="inp-sm" min="1" max=")rawliteral" + String(MAX_BMS) + R"rawliteral("></div><div><label class="field-lbl" id="l-cell_cfg">Cells (0=Auto)</label><input type="number" name="cells" id="i_cells" class="inp-sm"></div><select name="theme" id="i_theme" style="grid-column:1/-1;"><option value="0">Modern Glass (Default)</option><option value="1">Retro Dark</option><option value="2">Simple High-Contrast</option><option value="3">Battery Live</option><option value="4">Cyberpunk HUD</option><option value="5">Soft UI</option><option value="6">Custom Dashboard</option><option value="7">Christmas</option></select><div><label class="field-lbl" id="l-ntp">NTP Server</label><input type="text" name="ntp_svr" id="i_ntp"></div><div><label class="field-lbl" id="l-tz">GMT Offset</label><input type="number" name="tz_off" id="i_tz" class="inp-sm"></div><div style="grid-column:1/-1;"><label class="check-lbl"><input type="checkbox" name="easy" id="i_easy" onchange="toggleEasy(this)"> <span id="l-easy">Easy Mode (Auto from BMS)</span></label></div><div><label class="field-lbl" id="l-soc-mode">SOC Source</label><select name="soc_mode" id="i_soc_mode" class="inp-sm"><option value="2" id="l-soc-hybrid">Hybrid (Default)</option><option value="1" id="l-soc-raw">Raw BMS</option><option value="0" id="l-soc-calc">Calculated</option></select></div><div><label class="field-lbl" id="l-maint-v">Maintenance Target (V)</label><input type="number" step="0.01" name="maint_v" id="i_maint_v" class="inp-sm"></div><div style="grid-column:1/-1;"><label class="check-lbl"><input type="checkbox" name="maint_en" id="i_maint_en"> <span id="l-maint-en">Maintenance Charge Mode</span></label></div><div style="grid-column:1/-1;"><label class="check-lbl"><input type="checkbox" name="ab_en" id="i_ab_en"> <span id="l-ab-en">Auto Balance Watchdog (30d)</span></label></div>
 <div style="grid-column:1/-1;font-weight:bold;margin-top:10px;" id="l-network">NETWORK</div><div style="grid-column:1/-1;display:flex;gap:15px;flex-wrap:wrap;"><label class="check-lbl"><input type="checkbox" name="vic_en" id="i_vic_en"> <span id="l-vic">Enable Victron/Pylon CAN</span></label><label class="check-lbl"><input type="checkbox" name="mq_en" id="i_mq_en"> <span id="l-mq">Enable MQTT</span></label><label class="check-lbl"><input type="checkbox" name="mq_full" id="i_mq_full"> <span id="l-mqfull">Full Data</span></label><label class="check-lbl"><input type="checkbox" name="ha_en" id="i_ha_en"> <span id="l-ha">HA Auto-Discovery</span></label></div><div style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn" id="l-ha-send" onclick="haDiscoverySend()">HA Discovery senden</button><button type="button" class="btn" id="l-ha-clear" onclick="haDiscoveryClear()">HA Discovery aufraeumen</button></div><select name="can_proto" id="i_can_proto" style="grid-column:1/-1;"><option value="0">Topband / Victron</option><option value="1">Pylontech Strict</option><option value="2">SMA Sunny Island</option></select><div><label class="field-lbl" id="l-mq-ip">MQTT Broker IP</label><input type="text" name="mq_ip" id="i_mq_ip"></div><div><label class="field-lbl" id="l-mq-port">Port</label><input type="number" name="mq_pt" id="i_mq_pt" class="inp-sm"></div><div><label class="field-lbl" id="l-mq-user">User</label><input type="text" name="mq_us" id="i_mq_us"></div><div><label class="field-lbl" id="l-mq-pass">Password</label><input type="password" name="mq_pw" id="i_mq_pw"></div>
 <div style="grid-column:1/-1;"><label class="check-lbl"><input type="checkbox" name="mq_pw_clear"> <span id="l-mq-pass-clear">Clear saved MQTT password</span></label></div>
+<div style="grid-column:1/-1;font-weight:bold;margin-top:10px;" id="l-web-login">WEB UI LOGIN (OPTIONAL)</div>
+<div><label class="field-lbl" id="l-web-pass" for="i_web_pw">New Web UI password</label><input type="password" class="inp-sm" name="web_pw" id="i_web_pw" autocomplete="new-password" aria-describedby="l-web-pass-hint"></div>
+<div><label class="check-lbl"><input type="checkbox" name="web_pw_clear"> <span id="l-web-pass-clear">Clear password and disable login</span></label></div>
+<div style="grid-column:1/-1;" id="l-web-pass-hint">Sign in as admin. Leave blank to keep the current password. HTTP is unencrypted; use only on a trusted network.</div>
 <div style="grid-column:1/-1;font-weight:bold;margin-top:10px;" id="l-logging">LOGGING</div><div style="grid-column:1/-1;display:flex;gap:15px;flex-wrap:wrap;"><label class="check-lbl"><input type="checkbox" name="sd_en" id="i_sd"> <span id="l-sd">Enable SD Logging</span></label><label class="check-lbl"><input type="checkbox" name="debug" id="i_debug"> <span id="l-debug">Enable Debug</span></label><label class="check-lbl" style="color:#ef4444;"><input type="checkbox" name="spy" id="i_spy"> <span id="l-spy">Enable Raw Spy</span></label></div><div id="sd_section" style="grid-column:1/-1;"><div style="font-size:0.8rem;color:#aaa;" id="sd_stat">Checking SD...</div><div id="sd_hint" style="font-size:0.75rem;color:#ef4444;margin-bottom:10px;">Format: FAT32 (Max 32GB)</div><div id="sd_delete_error" role="alert" hidden style="font-size:0.8rem;color:#f87171;"></div><table class="file-tbl" id="fileTable"></table><div style="margin-top:10px;"><button type="button" class="btn" style="background:#ef4444;" id="btn-wipe" onclick="if(confirm(T('confirm_wipe'))) deleteSD('/sd/clear?all=1', true)">WIPE SD</button></div></div>
 <div style="grid-column:1/-1;font-weight:bold;margin-top:10px;color:#f59e0b;" id="l-profi">PRO MODE</div>
 <div class="box" style="margin-bottom:10px;text-align:left;grid-column:1/-1;"><div style="font-weight:bold;border-bottom:1px solid #555;margin-bottom:5px;">AKTIVE GRENZWERTE (Info):</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:0.8rem;">
@@ -2389,6 +2419,8 @@ let view='grid';let lang='de';let chartMode='power';let initDone=false;let editM
 const TR={
 de:{
 'l-mq-pass-clear':'Gespeichertes MQTT-Passwort löschen',
+'l-web-login':'WEB-LOGIN (OPTIONAL)','l-web-pass':'Neues Web-Passwort','l-web-pass-clear':'Passwort löschen und Login deaktivieren',
+'l-web-pass-hint':'Benutzername: admin. Leer lassen, um das aktuelle Passwort zu behalten. HTTP ist unverschlüsselt – nur in einem vertrauenswürdigen Netzwerk verwenden.',
 'l-sys':'SYSTEM GESAMT','l-soc':'LADESTAND','l-pwr':'LEISTUNG','l-cur':'STROM','l-vol':'SPANNUNG','l-mix':'SOH / TEMP','l-cap':'KAPAZITAET','l-cnt':'AKTIVE BMS','l-ein':'ENERGIE EIN','l-eout':'ENERGIE AUS','l-show':'Diagramm','l-set':'Einstellungen & Tools',
 'l-general':'ALLGEMEIN','l-network':'NETZWERK','l-logging':'LOGGING','l-profi':'PROFI MODUS','save_settings':'SPEICHERN & NEUSTART','settings_loading':'Warte auf Einstellungen …','l-led':'Status LED:',
 'l-vic':'Victron/Pylon CAN aktivieren','l-mq':'MQTT aktivieren','l-mqfull':'Volle Daten','l-ha':'HA Auto-Discovery','l-ha-send':'HA Discovery senden','l-ha-clear':'HA Discovery aufraeumen','l-sd':'SD Logging aktivieren','l-debug':'Debug aktivieren','l-spy':'Raw Spy aktivieren','l-exp':'Expertenmodus aktivieren','l-easy':'Easy Mode (Auto aus BMS)','l-soc-mode':'SOC Quelle','l-soc-hybrid':'Hybrid (Standard)','l-soc-raw':'Raw BMS','l-soc-calc':'Berechnet','l-maint-en':'Maintenance-Lademodus','l-maint-v':'Maintenance Ziel (V)','l-ab-en':'Auto-Balance Watchdog (30 Tage)','l-bms_count':'BMS Anzahl','l-cell_cfg':'Zellen (0=Auto)','l-ntp':'NTP Server','l-tz':'GMT Offset','l-mq-ip':'MQTT Broker IP','l-mq-port':'MQTT Port','l-mq-user':'MQTT Benutzer','l-mq-pass':'MQTT Passwort','l-thx':'THX an',
@@ -2401,6 +2433,8 @@ de:{
 },
 en:{
 'l-mq-pass-clear':'Clear saved MQTT password',
+'l-web-login':'WEB UI LOGIN (OPTIONAL)','l-web-pass':'New Web UI password','l-web-pass-clear':'Clear password and disable login',
+'l-web-pass-hint':'Sign in as admin. Leave blank to keep the current password. HTTP is unencrypted; use only on a trusted network.',
 'l-sys':'SYSTEM TOTAL','l-soc':'STATE OF CHARGE','l-pwr':'POWER','l-cur':'CURRENT','l-vol':'VOLTAGE','l-mix':'SOH / TEMP','l-cap':'CAPACITY','l-cnt':'ACTIVE BMS','l-ein':'ENERGY IN','l-eout':'ENERGY OUT','l-show':'Graph','l-set':'Settings & Tools',
 'l-general':'GENERAL','l-network':'NETWORK','l-logging':'LOGGING','l-profi':'PRO MODE','save_settings':'SAVE & REBOOT','settings_loading':'Waiting for settings …','l-led':'Status LED:',
 'l-vic':'Enable Victron/Pylon CAN','l-mq':'Enable MQTT','l-mqfull':'Full Data','l-ha':'HA Auto-Discovery','l-ha-send':'Send HA Discovery','l-ha-clear':'Clear HA Discovery','l-sd':'Enable SD Logging','l-debug':'Enable Debug','l-spy':'Enable Raw Spy','l-exp':'Enable Expert Mode','l-easy':'Easy Mode (Auto from BMS)','l-soc-mode':'SOC Source','l-soc-hybrid':'Hybrid (Default)','l-soc-raw':'Raw BMS','l-soc-calc':'Calculated','l-maint-en':'Maintenance Charge Mode','l-maint-v':'Maintenance Target (V)','l-ab-en':'Auto Balance Watchdog (30 days)','l-bms_count':'BMS Count','l-cell_cfg':'Cells (0=Auto)','l-ntp':'NTP Server','l-tz':'GMT Offset','l-mq-ip':'MQTT Broker IP','l-mq-port':'MQTT Port','l-mq-user':'MQTT User','l-mq-pass':'MQTT Password','l-thx':'THX to',
@@ -3019,6 +3053,42 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
   server.send(200, "text/html", h);
 }
 
+static bool hasWebUiAccess(WebServer &http) {
+  return !g_web_ui_pass.length() || http.authenticate("admin", g_web_ui_pass.c_str());
+}
+
+static bool requireWebUiLogin(WebServer &http) {
+  if (hasWebUiAccess(http)) return true;
+  http.requestAuthentication(BASIC_AUTH, "Topband");
+  return false;
+}
+
+static WebServer::THandlerFunction withWebUiLogin(WebServer::THandlerFunction handler) {
+  return [handler]() {
+    if (requireWebUiLogin(server)) handler();
+  };
+}
+
+class GatewayWiFiManager : public WiFiManager {
+  static bool isStationRequest(WebServer &http) {
+    return http.client().localIP() != WiFi.softAPIP();
+  }
+
+public:
+  void protectPortal() {
+    if (!g_web_ui_pass.length()) return;
+    setWebServerCallback([this]() {
+      server->addMiddleware([](WebServer &http, Middleware::Callback next) {
+        return (!isStationRequest(http) || requireWebUiLogin(http)) && next();
+      });
+      // Upload callbacks run before middleware; register the guarded OTA upload first.
+      server->on("/u", HTTP_POST, [this]() { handleUpdateDone(); }, [this]() {
+        if (!isStationRequest(*server) || hasWebUiAccess(*server)) handleUpdating();
+      });
+    });
+  }
+};
+
 #endif  // END OF MODE_SMART_WIFI
 
 // --- SETUP (WIFI FIRST LOGIC - V142) ---
@@ -3048,7 +3118,12 @@ void setup() {
 
   #ifdef MODE_SMART_WIFI
     // 1. ZUERST WIFI MANAGER
-    WiFiManager wm;
+    if (preferences.begin("gateway", true)) {
+      g_web_ui_pass = preferences.getString("web_pw", "");
+      preferences.end();
+    }
+    GatewayWiFiManager wm;
+    wm.protectPortal();
     wm.setAPCallback(configModeCallback); 
     wm.setConnectTimeout(30); 
     wm.setConfigPortalTimeout(180); 
@@ -3147,19 +3222,22 @@ void setup() {
     if (g_mqtt_enable && g_mqtt_server != "") { mqtt.setServer(g_mqtt_server.c_str(), g_mqtt_port); mqtt.setBufferSize(4096); }
 
     // 4. Server Routen
-    server.on("/", handleRoot);
-    server.on("/data", handleData);
-    server.on("/sim", handleSim); server.on("/save", handleSave);
-    server.on("/svc/bms", HTTP_GET, handleServiceBmsDiag);
-    server.on("/svc/bms/time", HTTP_GET, handleServiceBmsTimeGet);
-    server.on("/svc/bms/time/set", HTTP_GET, handleServiceBmsTimeSet);
-    server.on("/svc/autocfg/apply", HTTP_GET, handleServiceAutoCfgApply);
-    server.on("/ha/discovery/send", HTTP_GET, handleHaDiscoverySend);
-    server.on("/ha/discovery/clear", HTTP_GET, handleHaDiscoveryClear);
-    server.on("/sd/download", HTTP_GET, handleSDDownload); 
-    server.on("/sd/spy", HTTP_GET, handleSpyDownload); 
-    server.on("/sd/clear", HTTP_GET, handleSDDelete); 
-    server.on("/sd/list", HTTP_GET, handleSDList); 
+    const char *headerKeys[] = {"Origin"};
+    server.collectHeaders(headerKeys, 1);
+    server.on("/", withWebUiLogin(handleRoot));
+    server.on("/data", withWebUiLogin(handleData));
+    server.on("/sim", withWebUiLogin(handleSim));
+    server.on("/save", withWebUiLogin(handleSave));
+    server.on("/svc/bms", HTTP_GET, withWebUiLogin(handleServiceBmsDiag));
+    server.on("/svc/bms/time", HTTP_GET, withWebUiLogin(handleServiceBmsTimeGet));
+    server.on("/svc/bms/time/set", HTTP_GET, withWebUiLogin(handleServiceBmsTimeSet));
+    server.on("/svc/autocfg/apply", HTTP_GET, withWebUiLogin(handleServiceAutoCfgApply));
+    server.on("/ha/discovery/send", HTTP_GET, withWebUiLogin(handleHaDiscoverySend));
+    server.on("/ha/discovery/clear", HTTP_GET, withWebUiLogin(handleHaDiscoveryClear));
+    server.on("/sd/download", HTTP_GET, withWebUiLogin(handleSDDownload));
+    server.on("/sd/spy", HTTP_GET, withWebUiLogin(handleSpyDownload));
+    server.on("/sd/clear", HTTP_GET, withWebUiLogin(handleSDDelete));
+    server.on("/sd/list", HTTP_GET, withWebUiLogin(handleSDList));
     server.begin();
     setLed(0,0,0); // LED off, enter loop
   #else

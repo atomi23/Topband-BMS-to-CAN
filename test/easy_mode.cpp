@@ -48,6 +48,7 @@ struct {
 
 int constrain(int value, int low, int high) { return std::max(low, min(value, high)); }
 void saveHistory(bool) {}
+bool saveWebUiPassword() { return true; }
 void delay(int) {}
 unsigned long millis() { return 1000; }
 void addToLog(const String &, bool) {}

@@ -14,7 +14,7 @@ def function(name):
     return re.search(rf"^\w[\w ]*\b{name}\(\) \{{.*?^\}}", text, re.M | re.S).group(0)
 
 
-boot = re.search(r"^ *WiFiManager wm;.*?(?=^ *// 3\. Init Services)", text, re.M | re.S).group(0)
+boot = re.search(r"^ *wm\.setAPCallback\(.*?(?=^ *// 3\. Init Services)", text, re.M | re.S).group(0)
 globals_area = text[:text.index("void setLed(int r, int g, int b) {")]
 declarations = []
 for name in sorted(set(re.findall(r"\bg_\w+", boot))):
@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix="ntp-time-") as directory:
         re.search(r"^\s+int\d+_t powerHistory\[HISTORY_LEN\]; int historyIdx = 0;\n  int historyCount = 0;\n  unsigned long historyLastTs = 0;", text, re.M).group(),
         text[text.index("void loadHistory() {"):text.index("void updateHistory() {")],
         f"unsigned long dataTimestamp() {{\n{timestamp}\n  return ts;\n}}",
-        f"void bootNetworkAndSettings() {{\n{boot}}}",
+        f"void bootNetworkAndSettings() {{\n  WiFiManager wm;\n{boot}}}",
     ]) + "\n")
     binary = build / "ntp_time"
     subprocess.run(["c++", "-std=c++11", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter",
