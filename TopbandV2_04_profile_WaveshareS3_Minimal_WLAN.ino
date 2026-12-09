@@ -1,4 +1,4 @@
-/* TOPBAND / VICTRON GATEWAY V2.03 - LilyGo Fix + M5Stack COMMU
+/* TOPBAND / VICTRON GATEWAY V2.04
    - Fix: MQTT "Full Data" liefert BMS-Detaildaten inkl. Zellspannungen
    - Fix: Robuste Grad-Anzeige im Webinterface (&deg; statt Encoding-Probleme)
    - Fix: Klarere Labels fuer Einstellfelder im Webinterface
@@ -19,8 +19,8 @@
 // 1. HARDWARE (genau EINS aktivieren)
 // ==========================================
 // #define BOARD_LILYGO
-// #define BOARD_WAVESHARE
-#define BOARD_M5STACK
+#define BOARD_WAVESHARE
+// #define BOARD_M5STACK
 
 // ==========================================
 // 2. MODUS (WIFI fix ausgewaehlt)
@@ -32,7 +32,7 @@
 const char* FIXED_SSID = ""; 
 const char* FIXED_PASS = "";
 const char *HOSTNAME = "Topband-Gateway"; 
-const char *FW_VERSION = "2.03";
+const char *FW_VERSION = "2.04";
 
 #define MAX_BMS 16
 
