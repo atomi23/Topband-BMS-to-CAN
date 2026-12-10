@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[1]
-sources = [pathlib.Path(arg) for arg in sys.argv[1:]] or sorted(root.glob("TopbandV2_04_*.ino"))
+sources = [pathlib.Path(arg) for arg in sys.argv[1:]] or sorted(root.glob("TopbandV2_05_*.ino"))
 failed = False
 with tempfile.TemporaryDirectory(prefix="can-cadence-") as directory:
     build = pathlib.Path(directory)
