@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[1]
-source = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else root / "TopbandV2_04_source.ino"
+source = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else root / "TopbandV2_05_source.ino"
 text = source.read_text()
 maximum = re.search(r"^#define MAX_BMS\s+(\d+)", text, re.M).group(1)
 save = re.search(r'g_bms_count = ([^;]*server.arg\("cnt"\)[^;]*);', text).group(1)

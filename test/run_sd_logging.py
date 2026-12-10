@@ -104,6 +104,6 @@ def check(source, build):
 
 
 if __name__ == "__main__":
-    sources = [pathlib.Path(path) for path in sys.argv[1:]] or sorted(root.glob("TopbandV2_04_*.ino"))
+    sources = [pathlib.Path(path) for path in sys.argv[1:]] or sorted(root.glob("TopbandV2_05_*.ino"))
     with tempfile.TemporaryDirectory(prefix="sd-logging-") as directory:
         raise SystemExit(not all([check(source, pathlib.Path(directory)) for source in sources]))

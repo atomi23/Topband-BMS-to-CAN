@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[1]
-sources = [pathlib.Path(path) for path in sys.argv[1:]] or sorted(root.glob("TopbandV2_04_*.ino"))
+sources = [pathlib.Path(path) for path in sys.argv[1:]] or sorted(root.glob("TopbandV2_05_*.ino"))
 chrome = os.environ.get("CHROME") or shutil.which("google-chrome") or shutil.which("chromium")
 
 # Runs before the dashboard script: serves /data from the firmware's own handleData()

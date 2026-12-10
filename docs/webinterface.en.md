@@ -8,7 +8,7 @@ On this page: [Dashboard](#dashboard) · [Web UI login (optional)](#web-ui-login
 
 ## Dashboard
 
-These screenshots are from an earlier V2.03 build. On current `main`, the percentage tile is labeled **STATE OF CHARGE** in English; **CAPACITY** still shows capacity in Ah. The browser tab (`Topband V2.04`) and dashboard heading (`Topband V2.04 Master`) are generated from `FW_VERSION`.
+These screenshots are from an earlier V2.03 build. On current `main`, the percentage tile is labeled **STATE OF CHARGE** in English; **CAPACITY** still shows capacity in Ah. The browser tab (`Topband V2.05`) and dashboard heading (`Topband V2.05 Master`) are generated from `FW_VERSION`.
 
 The dashboard attempts to fetch fresh data from `/data` every two seconds. It skips further polls while a request is in progress. If the full response has not arrived after five seconds, the browser aborts the request.
 
