@@ -2653,6 +2653,7 @@ async function deleteSD(url, reloadPage = false){
 let sdStatus = null;
 let sdListState = 'idle';
 let sdListRequest = null;
+const SD_LIST_TIMEOUT_MS = 5000;
 function renderSDStatus(){
   if(!sdStatus) return;
   const listError = sdListState === 'error' && (sdStatus === 'ok' || sdStatus === 'sd_write_error');
@@ -2665,6 +2666,7 @@ async function loadFiles(){
   const request = new AbortController();
   sdListRequest = request;
   const t = document.getElementById('fileTable');
+  const timeout = setTimeout(()=>request.abort(), SD_LIST_TIMEOUT_MS);
   try {
     const response = await fetch('/sd/list', {cache:'no-store', signal:request.signal});
     if(!response.ok) throw new Error('HTTP ' + response.status);
@@ -2680,6 +2682,7 @@ async function loadFiles(){
     t.innerHTML = "";
     sdListState = 'error';
   } finally {
+    clearTimeout(timeout);
     if(sdListRequest === request) {
       sdListRequest = null;
       renderSDStatus();
@@ -2909,6 +2912,7 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
         if(th!="6"&&editMode)toggleEdit();
         document.getElementById('editBtn').style.display=th=="6"?'inline-block':'none';
         if(th == "3") { let soc = d.victron.avg_soc; let col = (soc < 20) ? "#991b1b" : (soc < 50) ? "#b45309" : "#065f46"; document.body.style.background = `linear-gradient(to top, ${col} ${soc}%, #111 ${soc}%)`; }
+        else document.body.style.removeProperty('background');
         const sdRequested = d.config && (d.config.sd || d.config.spy);
         sdStatus = !d.sd_supported ? 'sd_unsupported' : d.sd_err ? 'sd_write_error' :
                          d.sd_ok ? 'ok' : sdRequested ? 'no_card' : 'sd_off';

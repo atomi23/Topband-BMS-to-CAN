@@ -94,6 +94,70 @@ addEventListener('DOMContentLoaded', async () => {
 </script>"""
 
 
+LIST_DEADLINE_PROBE = """<script>
+const {readings, scenario} = %s;
+Object.assign(readings, {sd_ok: true, sd_supported: true});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+let listRequests = 0;
+let dataRequests = 0;
+let bodyStarted = false;
+const aborted = [];
+const unexpectedRequests = [];
+const errors = [];
+addEventListener('unhandledrejection', event => errors.push(String(event.reason)));
+window.fetch = async (url, {signal} = {}) => {
+  if (url === '/data') {
+    dataRequests++;
+    return {ok: true, json: async () => structuredClone(readings)};
+  }
+  if (url === '/sd/list') {
+    const id = ++listRequests;
+    const stall = () => new Promise((_, reject) => {
+      signal?.addEventListener('abort', () => {
+        aborted.push(id);
+        reject(signal.reason);
+      }, {once: true});
+    });
+    if (id === 1) {
+      if (scenario !== 'body') return stall();
+      await wait(3000);
+      return {ok: true, json: () => {
+        bodyStarted = true;
+        return stall();
+      }};
+    }
+    if (scenario === 'replacement') await wait(4500);
+    if (signal?.aborted) throw signal.reason;
+    return {ok: true, json: async () => [{name: 'log.csv', size: 1024}]};
+  }
+  unexpectedRequests.push(url);
+};
+addEventListener('DOMContentLoaded', async () => {
+  const settings = document.getElementById('l-set').parentElement;
+  settings.open = true;
+  const snapshot = () => ({
+    status: document.getElementById('sd_stat').innerText,
+    files: document.querySelector('#fileTable td')?.innerText || '',
+    listRequests
+  });
+  update();
+  await wait(1000);
+  if (scenario === 'replacement') loadFiles();
+  await wait(3500);
+  const pending = snapshot();
+  const liveWhilePending = dataRequests >= 3 && document.getElementById('dataWarning').hidden;
+  await wait(750);
+  const deadline = snapshot();
+  await wait(1250);
+  document.body.dataset.probe = JSON.stringify({
+    pending, deadline, recovered: snapshot(), liveWhilePending, bodyStarted, aborted,
+    errors, unexpectedRequests, settingsOpen: settings.open,
+    reloaded: performance.getEntriesByType('navigation')[0].type === 'reload'
+  });
+});
+</script>"""
+
+
 def check_dashboard(source, text, build):
     html = dashboard_html(text)
     data = json.loads(firmware_data(text, build))
@@ -120,6 +184,26 @@ def check_dashboard(source, text, build):
                                json.dumps({"readings": data, "empty": empty}), LIST_PROBE)
         if result == {"states": expected, "errors": [], "unexpectedRequests": [],
                       "settingsOpen": True, "reloaded": False}:
+            print(f"PASS {source.name}: {label}")
+        else:
+            print(f"FAIL {source.name}: {label}: {result}")
+            failed = True
+    for scenario in ("fetch", "body", "replacement"):
+        result = browser_probe(build / f"list-{scenario}.html", html,
+                               json.dumps({"readings": data, "scenario": scenario}),
+                               LIST_DEADLINE_PROBE, budget=7000)
+        replacing = scenario == "replacement"
+        pending = {"status": "Status: OK", "files": "", "listRequests": 2 if replacing else 1}
+        expected = {
+            "pending": pending,
+            "deadline": pending if replacing else dict(list_error, listRequests=1),
+            "recovered": dict(recovered, listRequests=2),
+            "liveWhilePending": True, "bodyStarted": scenario == "body", "aborted": [1],
+            "errors": [], "unexpectedRequests": [], "settingsOpen": True, "reloaded": False,
+        }
+        label = ("replacing a stalled list leaves the new request active without showing an error"
+                 if replacing else f"stalled list {scenario} times out, shows an error, and retries on polling")
+        if result == expected:
             print(f"PASS {source.name}: {label}")
         else:
             print(f"FAIL {source.name}: {label}: {result}")
