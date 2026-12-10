@@ -2647,6 +2647,7 @@ async function deleteSD(url, reloadPage = false){
 let sdStatus = null;
 let sdListState = 'idle';
 let sdListRequest = null;
+const SD_LIST_TIMEOUT_MS = 5000;
 function renderSDStatus(){
   if(!sdStatus) return;
   const listError = sdListState === 'error' && (sdStatus === 'ok' || sdStatus === 'sd_write_error');
@@ -2659,6 +2660,7 @@ async function loadFiles(){
   const request = new AbortController();
   sdListRequest = request;
   const t = document.getElementById('fileTable');
+  const timeout = setTimeout(()=>request.abort(), SD_LIST_TIMEOUT_MS);
   try {
     const response = await fetch('/sd/list', {cache:'no-store', signal:request.signal});
     if(!response.ok) throw new Error('HTTP ' + response.status);
@@ -2674,6 +2676,7 @@ async function loadFiles(){
     t.innerHTML = "";
     sdListState = 'error';
   } finally {
+    clearTimeout(timeout);
     if(sdListRequest === request) {
       sdListRequest = null;
       renderSDStatus();
