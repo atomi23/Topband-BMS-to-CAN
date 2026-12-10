@@ -232,4 +232,22 @@ int main() {
   server.request("/data", HTTP_GET);
   assert(server.status == 200 && server.authChecks == 0);
   std::cout << "PASS blank preserves, replace rotates, explicit clear disables after reload; GET and cross-origin forms cannot manage the password\n";
+
+  std::string accented;
+  for (int i = 0; i < 91; ++i) accented += "\xc3\xa9";
+  for (const std::string &tooLong : {std::string(181, 'a'), accented}) {
+    server.args = {{"web_pw", tooLong.c_str()}};
+    server.request("/save", HTTP_POST);
+    assert(server.status == 400 && !preferences.store.count("web_pw"));
+  }
+  const std::string accentedMax = accented.substr(2);
+  server.args = {{"web_pw", accentedMax.c_str()}};
+  server.request("/save", HTTP_POST);
+  assert(server.status == 303 && preferences.store.at("web_pw").bytes() == accentedMax);
+  loadPassword();
+  const std::string asciiMax(180, 'a');
+  server.args = {{"web_pw", asciiMax.c_str()}};
+  server.request("/save", HTTP_POST, "admin", accentedMax.c_str());
+  assert(server.status == 303 && preferences.store.at("web_pw").bytes() == asciiMax);
+  std::cout << "PASS server rejects passwords over 180 UTF-8 bytes (181 ASCII, 91 x U+00E9) and accepts exactly 180\n";
 }
