@@ -132,7 +132,7 @@ int main(int argc, char **argv) {
     handleData();
     return 0;
   }
-  if (argc > 1) {
+  if (argc > 1 && std::string(argv[1]) == "partial") {
     for (float sample : {1200.0f, 0.0f, -800.0f}) {
       victronData.totalPower = sample;
       updateHistory();
@@ -145,4 +145,9 @@ int main(int argc, char **argv) {
   }
   victronData.totalPower = 1500;
   handleData();
+  if (argc > 1 && std::string(argv[1]) == "can_fault") {
+    can_error_flag = true;
+    debug_can_status = "TX ERR";
+    handleData();
+  }
 }

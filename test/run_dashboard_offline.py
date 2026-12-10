@@ -119,6 +119,49 @@ window.fetch = url => {
 };
 </script>"""
 
+CAN_FAULT_PROBE = """<script>
+const {normal, fault} = %s;
+const states = {};
+const errors = [];
+let polls = 0;
+addEventListener('error', e => errors.push(String(e.message)));
+addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
+function capture() {
+  const alert = document.getElementById('canErr');
+  return {
+    visible: getComputedStyle(alert).display !== 'none',
+    alert: alert.textContent,
+    stale: !document.getElementById('dataWarning').hidden,
+  };
+}
+window.fetch = url => {
+  if (url !== '/data') return Promise.resolve({ok: true, text: () => Promise.resolve('')});
+  const poll = polls++;
+  const phase = ['live', 'outage', 'faultRecovery', 'secondOutage', 'clearRecovery'][poll];
+  if (poll === 0) states.initial = capture();
+  if (phase) setTimeout(() => {
+    states[phase] = capture();
+    if (phase === 'outage') {
+      const language = document.getElementById('btnLang');
+      language.click();
+      states.staleEnglish = capture();
+      language.click();
+      states.staleGerman = capture();
+    }
+    if (phase === 'clearRecovery') {
+      document.getElementById('btnLang').click();
+      states.clearEnglish = capture();
+      document.body.dataset.probe = JSON.stringify({states, errors});
+    }
+  }, 0);
+  if (phase === 'outage' || phase === 'secondOutage') return Promise.resolve({ok: false, status: 503});
+  return Promise.resolve({
+    ok: true,
+    json: () => Promise.resolve(structuredClone(poll < 3 ? fault : normal)),
+  });
+};
+</script>"""
+
 # /data stalls from the second poll on and recovers 8 s later: a hung poll must not stack
 # further requests, must surface the stale warning, and must not block recovery.
 HUNG_PROBE = """<script>
@@ -289,7 +332,7 @@ setTimeout(() => {
 </script>"""
 
 
-def firmware_data(text, build, partial=False, sd_cases=False, web_password=None):
+def firmware_data(text, build, partial=False, sd_cases=False, web_password=None, can_fault=False):
     parts = [
         re.search(r"^#define BOARD_\w+", text, re.M).group(),
         re.search(r"^#if defined\(BOARD_LILYGO\).*?^#endif", text, re.M | re.S).group(),
@@ -309,7 +352,7 @@ def firmware_data(text, build, partial=False, sd_cases=False, web_password=None)
     binary = build / "dashboard_data"
     subprocess.run(["c++", "-std=c++11", "-Wall", "-Wextra", "-Werror", "-Wno-parentheses",
                     "-I", str(build), str(root / "test/dashboard_data.cpp"), "-o", str(binary)], check=True)
-    args = ["sd"] if sd_cases else ["partial"] if partial else []
+    args = ["sd"] if sd_cases else ["partial"] if partial else ["can_fault"] if can_fault else []
     env = None if web_password is None else {**os.environ, "TOPBAND_TEST_WEB_PASSWORD": web_password}
     return subprocess.check_output([str(binary), *args], text=True, env=env)
 
@@ -349,6 +392,26 @@ def stale_failures(probe):
         failures.append(f"language switch while stale: expected translated warning, got {english}")
     if recovered["warning"] or recovered["dimmed"] or recovered["power"] != "230 W":
         failures.append(f"recovery: expected live 230 W without a warning, got {recovered}")
+    return failures
+
+
+def can_fault_failures(probe):
+    failures = [f"CAN fault probe script error: {error}" for error in probe["errors"]]
+    for phase, alert, stale in (
+        ("initial", None, False),
+        ("live", "CAN FEHLER: TX ERR", False),
+        ("outage", "CAN FEHLER: TX ERR", True),
+        ("staleEnglish", "CAN ERROR: TX ERR", True),
+        ("staleGerman", "CAN FEHLER: TX ERR", True),
+        ("faultRecovery", "CAN FEHLER: TX ERR", False),
+        ("secondOutage", "CAN FEHLER: TX ERR", True),
+        ("clearRecovery", None, False),
+        ("clearEnglish", None, False),
+    ):
+        state = probe["states"].get(phase)
+        if (not state or state["stale"] != stale or state["visible"] != (alert is not None)
+                or (alert is not None and state["alert"] != alert)):
+            failures.append(f"CAN fault {phase}: expected alert {alert!r}, stale={stale}, got {state}")
     return failures
 
 
@@ -430,7 +493,7 @@ def check(source, build):
     text = source.read_text()
     html = dashboard_html(text)
     page = build / f"{source.stem}.html"
-    data = firmware_data(text, build)
+    data, fault = firmware_data(text, build, can_fault=True).splitlines()
     payload = json.loads(data)
     if payload["ts"] != 0 or not any(payload["history"]):
         print(f"FAIL {source.name}: expected nonzero history with an unsynced timestamp")
@@ -461,6 +524,8 @@ def check(source, build):
     if not result["strokes"] or result["traceLines"] != 2:
         failures.append(f"fresh boot: expected a trace joining 3 measured samples, got {result['traceLines']} line segments")
     failures.extend(stale_failures(browser_probe(page, html, data, STALE_PROBE, 13000)))
+    can_readings = '{"normal": ' + data + ', "fault": ' + fault + '}'
+    failures.extend(can_fault_failures(browser_probe(page, html, can_readings, CAN_FAULT_PROBE, 11000)))
     failures.extend(hung_failures(browser_probe(page, html, data, HUNG_PROBE, 20000)))
     failures.extend(stale_toggle_failures(browser_probe(page, html, data, STALE_TOGGLE_PROBE, 13000)))
     failures.extend(chart_toggle_failures(browser_probe(page, html, data, CHART_TOGGLE_PROBE, 7500)))
@@ -469,6 +534,7 @@ def check(source, build):
         return False
     print(f"PASS {source.name}: grid/list pack cards, relative then clock labels, fresh history draws only measured samples")
     print(f"PASS {source.name}: empty state, HTTP/network/JSON failures hold the last reading and timestamp, translated warning, recovery")
+    print(f"PASS {source.name}: CAN fault detail survives DE/EN switches while stale, then recovers with and without a fault")
     print(f"PASS {source.name}: stalled /data keeps one request in flight, times out to the stale warning, recovers")
     print(f"PASS {source.name}: Grid/List toggle while stale keeps cached pack cards and stale banner, then recovers")
     print(f"PASS {source.name}: 48h / 7D toggle while stale redraws cached series without changing the warning or timestamp, then recovers")

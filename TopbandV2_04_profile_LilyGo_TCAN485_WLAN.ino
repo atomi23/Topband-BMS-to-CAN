@@ -2469,7 +2469,13 @@ function updateSettingsSave(){
   settingsSave.disabled = !initDone;
   settingsSave.textContent = T(initDone ? 'save_settings' : 'settings_loading');
 }
-function updateText(){updateSettingsSave();const b=document.getElementById('btnLang');if(b)b.innerText=lang.toUpperCase();const t=TR[lang];for(const k in t){const e=document.getElementById(k);if(e)e.innerHTML=t[k];}const ct=document.getElementById('chartTitle');if(ct)ct.innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');const ce=document.getElementById('canErr');if(ce)ce.innerText=T('can_error');const se=document.getElementById('sysErr');if(se)se.innerText=T('sys_error');const sf=document.getElementById('safeErr');if(sf)sf.innerText=T('safe_cutoff');const wb=document.getElementById('btn-wipe');if(wb)wb.innerText=T('wipe_sd');const ss=document.getElementById('svc_stat');if(ss&&!svcLast)ss.innerText=T('svc_ready');}
+let lastCan = {};
+function renderCanAlert(){
+  const alert = document.getElementById('canErr');
+  alert.style.display = lastCan.error ? 'block' : 'none';
+  if(lastCan.error) alert.textContent = T('can_error') + ': ' + lastCan.status;
+}
+function updateText(){updateSettingsSave();const b=document.getElementById('btnLang');if(b)b.innerText=lang.toUpperCase();const t=TR[lang];for(const k in t){const e=document.getElementById(k);if(e)e.innerHTML=t[k];}const ct=document.getElementById('chartTitle');if(ct)ct.innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderCanAlert();const se=document.getElementById('sysErr');if(se)se.innerText=T('sys_error');const sf=document.getElementById('safeErr');if(sf)sf.innerText=T('safe_cutoff');const wb=document.getElementById('btn-wipe');if(wb)wb.innerText=T('wipe_sd');const ss=document.getElementById('svc_stat');if(ss&&!svcLast)ss.innerText=T('svc_ready');}
 function toggleLang(){lang=(lang==='de'?'en':'de');updateText();renderSDStatus();if(document.body.hasAttribute('data-stale')) updateDataWarning();}
 function toggleDetails(el){if(!editMode){let det=el.closest('.list-item')?.querySelector('.b-det');if(det)det.style.display=(det.style.display==='none'?'block':'none')}}
 function toggleChartMode(){chartMode=(chartMode==='power')?'energy':'power';document.getElementById('chartTitle').innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderChart();update()}
@@ -2903,7 +2909,6 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
         if(th!="6"&&editMode)toggleEdit();
         document.getElementById('editBtn').style.display=th=="6"?'inline-block':'none';
         if(th == "3") { let soc = d.victron.avg_soc; let col = (soc < 20) ? "#991b1b" : (soc < 50) ? "#b45309" : "#065f46"; document.body.style.background = `linear-gradient(to top, ${col} ${soc}%, #111 ${soc}%)`; }
-        if(d.can_error) { document.getElementById('canErr').style.display='block'; document.getElementById('canErr').innerText=T('can_error')+': '+d.can_status; } else document.getElementById('canErr').style.display='none';
         const sdRequested = d.config && (d.config.sd || d.config.spy);
         sdStatus = !d.sd_supported ? 'sd_unsupported' : d.sd_err ? 'sd_write_error' :
                          d.sd_ok ? 'ok' : sdRequested ? 'no_card' : 'sd_off';
@@ -2972,6 +2977,8 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
         const {history, hist_ts, days_in, days_out} = d;
         lastChart = {history, hist_ts, days_in, days_out};
         renderChart();
+        lastCan = {error: d.can_error, status: d.can_status};
+        renderCanAlert();
         lastDataUpdate = new Date();
         delete document.body.dataset.stale;
         document.getElementById('dataWarning').hidden = true;
