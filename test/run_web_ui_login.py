@@ -7,6 +7,7 @@ import re
 import subprocess
 import tempfile
 from threading import Thread
+from urllib.parse import parse_qs
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -38,8 +39,56 @@ def check_routes(text, build):
     subprocess.run([str(binary)], check=True)
 
 
+def check_password_limit(page, url, posts, evidence):
+    field = page.locator("#i_web_pw")
+    clear = page.locator("#settings-form [name=web_pw_clear]")
+    error = page.locator("#web-pw-error")
+    cells = page.locator("#i_cells")
+    save = page.locator("#l-save")
+    clear.uncheck()
+    cells.fill("16")
+    for value in ("a" * 180, "é" * 90, ""):
+        field.fill(value)
+        assert field.evaluate("e => e.validity.valid"), len(value.encode())
+        expect(error).to_be_hidden()
+    for value, size in (("a" * 181, 181), ("é" * 91, 182)):
+        field.fill(value)
+        save.click()
+        page.wait_for_timeout(300)
+        assert not posts, (f"{size}-byte password was submitted; page now shows "
+                           f"{page.locator('body').inner_text()!r}")
+        assert page.url == url + "/"
+        expect(error).to_be_visible()
+        expect(error).to_have_text(f"Too long: {size} of max. 180 bytes")
+        expect(field).to_be_focused()
+        expect(field).to_have_value(value)
+        expect(cells).to_have_value("16")
+    expect(page.locator("#l-web-pass-hint")).to_contain_text("Max. 180 bytes")
+    page.locator("#btnLang").click()
+    expect(error).to_have_text("Zu lang: 182 von max. 180 Bytes")
+    assert field.evaluate("e => e.validationMessage") == "Zu lang: 182 von max. 180 Bytes"
+    expect(page.locator("#l-web-pass-hint")).to_contain_text("Max. 180 Bytes")
+    if evidence:
+        page.locator("#l-web-pass-hint").scroll_into_view_if_needed()
+        page.screenshot(path=evidence / "topband-web-password-too-long.png")
+    clear.check()
+    expect(error).to_be_hidden()
+    assert field.evaluate("e => e.validity.valid")
+    clear.uncheck()
+    expect(error).to_be_visible()
+    field.fill("é" * 90)
+    expect(error).to_be_hidden()
+    with page.expect_navigation():
+        save.click()
+    assert len(posts) == 1
+    fields = {key: values[0] for key, values in parse_qs(posts[0]).items()}
+    assert len(fields["web_pw"].encode()) == 180 and fields["cells"] == "16" and "web_pw_clear" not in fields
+    print("PASS Chromium blocks >180-byte Web UI passwords in the form (ASCII and UTF-8, DE/EN), keeps edits, allows clear/blank and 180 bytes")
+
+
 def check_dashboard(browser, html, data, password, evidence):
     authorization = "Basic " + base64.b64encode(f"admin:{password}".encode()).decode()
+    posts = []
 
     class Dashboard(BaseHTTPRequestHandler):
         def log_message(self, *_args):
@@ -59,6 +108,23 @@ def check_dashboard(browser, html, data, password, evidence):
             self.send_header("Content-Type", f"{content_type}; charset=utf-8")
             self.end_headers()
             self.wfile.write(body.encode())
+
+        def do_POST(self):
+            if self.path != "/save" or self.headers.get("Authorization") != authorization:
+                self.send_error(404)
+                return
+            body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+            posts.append(body)
+            fields = parse_qs(body)
+            if "web_pw_clear" not in fields and len(fields.get("web_pw", [""])[0].encode()) > 180:
+                self.send_response(400)
+                self.send_header("Content-Type", "text/plain")
+                self.end_headers()
+                self.wfile.write(b"Web UI password must be at most 180 bytes")
+                return
+            self.send_response(303)
+            self.send_header("Location", "/")
+            self.end_headers()
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Dashboard) as server:
         thread = Thread(target=server.serve_forever, daemon=True)
@@ -97,6 +163,7 @@ def check_dashboard(browser, html, data, password, evidence):
             fields = page.locator("#settings-form").evaluate(
                 "form => Object.fromEntries(new FormData(form))")
             assert fields["web_pw"] == "changed-in-browser-fixture" and fields["web_pw_clear"] == "on"
+            check_password_limit(page, url, posts, evidence)
             assert not errors, errors
         finally:
             context.close()
