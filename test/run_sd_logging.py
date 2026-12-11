@@ -13,13 +13,14 @@ from run_dashboard_offline import chrome, dashboard_html, firmware_data, root
 PROBE = """<script>
 const payloads = %s;
 let payload = payloads[0];
+let dataUnavailable = false;
 const errors = [];
 addEventListener('error', e => errors.push(String(e.message)));
 addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
-window.fetch = url => Promise.resolve({
-  ok: true,
-  json: () => Promise.resolve(url === '/data' ? payload : []),
-});
+window.fetch = async url => {
+  if (url === '/data' && dataUnavailable) return new Response(null, {status: 503});
+  return {ok: true, json: async () => url === '/data' ? payload : []};
+};
 addEventListener('DOMContentLoaded', () => {
   document.getElementById('l-set').parentElement.open = true;
   document.getElementById('l-logging').scrollIntoView({block: 'center'});
@@ -28,16 +29,19 @@ addEventListener('DOMContentLoaded', () => {
 
 CHECK = """<script>
 const snapshots = [];
+const outages = {};
 const sd = document.getElementById('i_sd');
 const spy = document.getElementById('i_spy');
 const status = document.getElementById('sd_stat');
 const error = document.getElementById('sysErr');
-const check = i => {
+const banner = () => error.style.display === 'none' ? '' : error.innerText;
+const nextTask = () => new Promise(resolve => setTimeout(resolve, 0));
+const check = async i => {
   snapshots.push({
     enabled: [!sd.disabled, !spy.disabled],
     checked: [sd.checked, spy.checked],
     status: status.innerText,
-    error: error.style.display === 'none' ? '' : error.innerText,
+    error: banner(),
   });
   if (i === 0) {
     sd.click();
@@ -45,13 +49,35 @@ const check = i => {
     const form = new FormData(sd.form);
     snapshots[0].submitted = [form.has(sd.name), form.has(spy.name)];
   }
+  if ([2, 3, 4].includes(i)) {
+    dataUnavailable = true;
+    update();
+    await nextTask();
+    const language = document.getElementById('btnLang');
+    language.click();
+    outages[i] = {
+      stale: document.body.hasAttribute('data-stale'),
+      status: status.innerText,
+      error: banner(),
+    };
+    dataUnavailable = false;
+    payload = payloads[3];
+    update();
+    await nextTask();
+    outages[i].recovery = {
+      stale: document.body.hasAttribute('data-stale'),
+      status: status.innerText,
+      error: banner(),
+    };
+    language.click();
+  }
   if (i + 1 < payloads.length) {
     payload = payloads[i + 1];
     initDone = false;
     update();
     setTimeout(() => check(i + 1), 50);
   } else {
-    document.body.dataset.probe = JSON.stringify({snapshots, errors});
+    document.body.dataset.probe = JSON.stringify({snapshots, outages, errors});
   }
 };
 setTimeout(() => check(0), 2500);
@@ -96,10 +122,22 @@ def check(source, build):
         for key, expected in want.items():
             if snapshot[key] != expected:
                 failures.append(f"{name} {key}: expected {expected!r}, got {snapshot[key]!r}")
+    for i, english_error in [(2, "NO CARD"), (3, ""), (4, "SD WRITE ERROR")]:
+        expected = {
+            "stale": True,
+            "status": "Status: " + ((english_error or "OK") if supported else "NOT SUPPORTED"),
+            "error": english_error if supported else "",
+            "recovery": {"stale": False, "status": "Status: " + ("OK" if supported else "NOT SUPPORTED"),
+                         "error": ""},
+        }
+        outage = result["outages"].get(str(i), {})
+        for key, value in expected.items():
+            if outage.get(key) != value:
+                failures.append(f"{states[i][0]} language switch {key}: expected {value!r}, got {outage.get(key)!r}")
     if failures:
         print(f"FAIL {source.name}: " + "; ".join(failures))
         return False
-    print(f"PASS {source.name}: SD support, default form submission, Raw Spy mount, mount/write status")
+    print(f"PASS {source.name}: SD support, default form submission, Raw Spy mount, mount/write status, stale language switch and recovery")
     return True
 
 

@@ -2391,7 +2391,7 @@ void handleRoot() {
 body[data-stale] :is(#mainGrid,#canErr,#sysErr,#safeErr,#v_chg,#v_dis,#v_t_chg,#v_t_dis,#sd_stat,#log){opacity:0.65;filter:saturate(0.45)}
 </style></head><body><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px;"><div class="header-txt">%FW_TITLE% Master</div><div id="headClock">--:--:--</div><div><button class="btn" id="editBtn" style="display:none;" onclick="toggleEdit()">Edit</button><button class="btn" onclick="toggleView()" id="btnView">LIST</button><button class="btn" onclick="toggleLang()" id="btnLang">DE</button></div></div>
 <div role="status"><div id="dataWarning" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v4m0 4h.01"/></svg><div><strong id="dataWarningTitle"></strong><span id="dataWarningDetail"></span></div></div></div>
-<div id="canErr" style="border:1px solid #ef4444;color:#ef4444;display:none;margin-bottom:15px;background:rgba(239,68,68,0.1);padding:10px;border-radius:8px;text-align:center">CAN BUS ERROR</div><div id="sysErr" style="border:1px solid #ef4444;color:#ef4444;display:none;margin-bottom:15px;background:rgba(239,68,68,0.1);padding:10px;border-radius:8px;text-align:center">SYSTEM ERROR (SD?)</div><div id="safeErr" style="border:1px solid #f59e0b;color:#f59e0b;display:none;margin-bottom:15px;background:rgba(245,158,11,0.1);padding:10px;border-radius:8px;text-align:center">SAFETY CUTOFF ACTIVE!</div>
+<div id="canErr" style="border:1px solid #ef4444;color:#ef4444;display:none;margin-bottom:15px;background:rgba(239,68,68,0.1);padding:10px;border-radius:8px;text-align:center">CAN BUS ERROR</div><div id="sysErr" style="border:1px solid #ef4444;color:#ef4444;display:none;margin-bottom:15px;background:rgba(239,68,68,0.1);padding:10px;border-radius:8px;text-align:center"></div><div id="safeErr" style="border:1px solid #f59e0b;color:#f59e0b;display:none;margin-bottom:15px;background:rgba(245,158,11,0.1);padding:10px;border-radius:8px;text-align:center">SAFETY CUTOFF ACTIVE!</div>
 <div class="grid" id="mainGrid"><div class="card draggable" id="sysCard" draggable="false"><div class="drag-handle">Drag System</div><div style="display:flex;justify-content:space-between;margin-bottom:15px;" id="sysHead"><span style="font-weight:bold;" id="l-sys">SYSTEM TOTAL</span><span class="pill p-blue" id="sysState">IDLE</span></div>
 <div style="display:flex;flex-wrap:wrap;justify-content:space-around;text-align:center;gap:15px;"><div class="stat-box"><div class="big-num" id="t-soc" style="color:#10b981;">-- %</div><div class="lbl" id="l-soc">SOC</div></div><div class="stat-box"><div class="big-num" id="t-pwr">-- W</div><div class="lbl" id="l-pwr">POWER</div></div><div class="stat-box"><div class="big-num" id="t-cur">-- A</div><div class="lbl" id="l-cur">CURRENT</div></div><div class="stat-box"><div class="big-num" id="t-vol">-- V</div><div class="lbl" id="l-vol">VOLTAGE</div></div></div>
 <div class="sub-grid"><div class="box"><div class="lbl" id="l-mix">SOH / Temp</div><div id="t-mix">--</div></div><div class="box"><div class="lbl" id="l-cap">Capacity</div><div id="t-cap">--</div></div><div class="box"><div class="lbl" id="l-cnt">Active BMS</div><div id="t-cnt">--</div></div><div class="box"><div class="lbl" id="l-ein">Energy In</div><div id="e-in" style="color:#10b981;">--</div></div><div class="box"><div class="lbl" id="l-eout">Energy Out</div><div id="e-out" style="color:#f59e0b;">--</div></div></div>
@@ -2424,7 +2424,7 @@ de:{
 'l-sys':'SYSTEM GESAMT','l-soc':'LADESTAND','l-pwr':'LEISTUNG','l-cur':'STROM','l-vol':'SPANNUNG','l-mix':'SOH / TEMP','l-cap':'KAPAZITAET','l-cnt':'AKTIVE BMS','l-ein':'ENERGIE EIN','l-eout':'ENERGIE AUS','l-show':'Diagramm','l-set':'Einstellungen & Tools',
 'l-general':'ALLGEMEIN','l-network':'NETZWERK','l-logging':'LOGGING','l-profi':'PROFI MODUS','save_settings':'SPEICHERN & NEUSTART','settings_loading':'Warte auf Einstellungen …','l-led':'Status LED:',
 'l-vic':'Victron/Pylon CAN aktivieren','l-mq':'MQTT aktivieren','l-mqfull':'Volle Daten','l-ha':'HA Auto-Discovery','l-ha-send':'HA Discovery senden','l-ha-clear':'HA Discovery aufraeumen','l-sd':'SD Logging aktivieren','l-debug':'Debug aktivieren','l-spy':'Raw Spy aktivieren','l-exp':'Expertenmodus aktivieren','l-easy':'Easy Mode (Auto aus BMS)','l-soc-mode':'SOC Quelle','l-soc-hybrid':'Hybrid (Standard)','l-soc-raw':'Raw BMS','l-soc-calc':'Berechnet','l-maint-en':'Maintenance-Lademodus','l-maint-v':'Maintenance Ziel (V)','l-ab-en':'Auto-Balance Watchdog (30 Tage)','l-bms_count':'BMS Anzahl','l-cell_cfg':'Zellen (0=Auto)','l-ntp':'NTP Server','l-tz':'GMT Offset','l-mq-ip':'MQTT Broker IP','l-mq-port':'MQTT Port','l-mq-user':'MQTT Benutzer','l-mq-pass':'MQTT Passwort','l-thx':'THX an',
-'chart_power':'LEISTUNG (48h)','chart_energy':'ENERGIE (7 Tage)','today':'HEUTE','status':'Status','ok':'OK','no_card':'KEINE KARTE','sys_error':'SYSTEMFEHLER (SD?)','safe_cutoff':'SICHERHEITSABSCHALTUNG AKTIV!',
+'chart_power':'LEISTUNG (48h)','chart_energy':'ENERGIE (7 Tage)','today':'HEUTE','status':'Status','ok':'OK','no_card':'KEINE KARTE','safe_cutoff':'SICHERHEITSABSCHALTUNG AKTIV!',
 'can_error':'CAN FEHLER','sd_write_error':'SD SCHREIBFEHLER','sd_off':'AUS','sd_unsupported':'NICHT UNTERSTUETZT','confirm_expert':'EXPERTENMODUS WARNUNG!','confirm_wipe':'ALLE LOGS LOESCHEN?','no_files':'Keine Dateien gefunden.','sd_delete_error':'SD-Dateien konnten nicht geloescht werden.',
 'sd_list_error':'SD-Dateien konnten nicht geladen werden.',
 'download':'DL','delete':'DEL','delete_file':'Datei loeschen','bms':'BMS','diff':'Diff','soh':'SOH','cells':'Zellen','no_data':'Keine Daten','wipe_sd':'SD LOESCHEN',
@@ -2438,7 +2438,7 @@ en:{
 'l-sys':'SYSTEM TOTAL','l-soc':'STATE OF CHARGE','l-pwr':'POWER','l-cur':'CURRENT','l-vol':'VOLTAGE','l-mix':'SOH / TEMP','l-cap':'CAPACITY','l-cnt':'ACTIVE BMS','l-ein':'ENERGY IN','l-eout':'ENERGY OUT','l-show':'Graph','l-set':'Settings & Tools',
 'l-general':'GENERAL','l-network':'NETWORK','l-logging':'LOGGING','l-profi':'PRO MODE','save_settings':'SAVE & REBOOT','settings_loading':'Waiting for settings …','l-led':'Status LED:',
 'l-vic':'Enable Victron/Pylon CAN','l-mq':'Enable MQTT','l-mqfull':'Full Data','l-ha':'HA Auto-Discovery','l-ha-send':'Send HA Discovery','l-ha-clear':'Clear HA Discovery','l-sd':'Enable SD Logging','l-debug':'Enable Debug','l-spy':'Enable Raw Spy','l-exp':'Enable Expert Mode','l-easy':'Easy Mode (Auto from BMS)','l-soc-mode':'SOC Source','l-soc-hybrid':'Hybrid (Default)','l-soc-raw':'Raw BMS','l-soc-calc':'Calculated','l-maint-en':'Maintenance Charge Mode','l-maint-v':'Maintenance Target (V)','l-ab-en':'Auto Balance Watchdog (30 days)','l-bms_count':'BMS Count','l-cell_cfg':'Cells (0=Auto)','l-ntp':'NTP Server','l-tz':'GMT Offset','l-mq-ip':'MQTT Broker IP','l-mq-port':'MQTT Port','l-mq-user':'MQTT User','l-mq-pass':'MQTT Password','l-thx':'THX to',
-'chart_power':'POWER (48h)','chart_energy':'ENERGY (7 Days)','today':'TODAY','status':'Status','ok':'OK','no_card':'NO CARD','sys_error':'SYSTEM ERROR (SD?)','safe_cutoff':'SAFETY CUTOFF ACTIVE!',
+'chart_power':'POWER (48h)','chart_energy':'ENERGY (7 Days)','today':'TODAY','status':'Status','ok':'OK','no_card':'NO CARD','safe_cutoff':'SAFETY CUTOFF ACTIVE!',
 'can_error':'CAN ERROR','sd_write_error':'SD WRITE ERROR','sd_off':'OFF','sd_unsupported':'NOT SUPPORTED','confirm_expert':'EXPERT MODE WARNING!','confirm_wipe':'DELETE ALL LOGS?','no_files':'No files found.','sd_delete_error':'Could not delete SD files.',
 'sd_list_error':'Could not load SD files.',
 'download':'DL','delete':'DEL','delete_file':'Delete file','bms':'BMS','diff':'Diff','soh':'SOH','cells':'Cells','no_data':'No data','wipe_sd':'WIPE SD',
@@ -2486,7 +2486,7 @@ function checkWebPassword(){
 }
 webPw.addEventListener('input', checkWebPassword);
 webPwClear.addEventListener('change', checkWebPassword);
-function updateText(){updateSettingsSave();checkWebPassword();const b=document.getElementById('btnLang');if(b)b.innerText=lang.toUpperCase();const t=TR[lang];for(const k in t){const e=document.getElementById(k);if(e)e.innerHTML=t[k];}const ct=document.getElementById('chartTitle');if(ct)ct.innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderCanAlert();const se=document.getElementById('sysErr');if(se)se.innerText=T('sys_error');const sf=document.getElementById('safeErr');if(sf)sf.innerText=T('safe_cutoff');const wb=document.getElementById('btn-wipe');if(wb)wb.innerText=T('wipe_sd');const ss=document.getElementById('svc_stat');if(ss&&!svcLast)ss.innerText=T('svc_ready');}
+function updateText(){updateSettingsSave();checkWebPassword();const b=document.getElementById('btnLang');if(b)b.innerText=lang.toUpperCase();const t=TR[lang];for(const k in t){const e=document.getElementById(k);if(e)e.innerHTML=t[k];}const ct=document.getElementById('chartTitle');if(ct)ct.innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderCanAlert();const sf=document.getElementById('safeErr');if(sf)sf.innerText=T('safe_cutoff');const wb=document.getElementById('btn-wipe');if(wb)wb.innerText=T('wipe_sd');const ss=document.getElementById('svc_stat');if(ss&&!svcLast)ss.innerText=T('svc_ready');}
 function toggleLang(){lang=(lang==='de'?'en':'de');updateText();renderSDStatus();if(document.body.hasAttribute('data-stale')) updateDataWarning();}
 function toggleDetails(el){if(!editMode){let det=el.closest('.list-item')?.querySelector('.b-det');if(det)det.style.display=(det.style.display==='none'?'block':'none')}}
 function toggleChartMode(){chartMode=(chartMode==='power')?'energy':'power';document.getElementById('chartTitle').innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderChart();update()}
@@ -2667,6 +2667,10 @@ let sdListRequest = null;
 const SD_LIST_TIMEOUT_MS = 5000;
 function renderSDStatus(){
   if(!sdStatus) return;
+  const sdAlarm = sdStatus === 'sd_write_error' || sdStatus === 'no_card';
+  const sdError = document.getElementById('sysErr');
+  sdError.style.display = sdAlarm ? 'block' : 'none';
+  if(sdAlarm) sdError.innerText = T(sdStatus);
   const listError = sdListState === 'error' && (sdStatus === 'ok' || sdStatus === 'sd_write_error');
   const status = document.getElementById('sd_stat');
   status.innerText = T('status') + ': ' + T(listError ? 'sd_list_error' : sdStatus);
@@ -2927,10 +2931,6 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
         const sdRequested = d.config && (d.config.sd || d.config.spy);
         sdStatus = !d.sd_supported ? 'sd_unsupported' : d.sd_err ? 'sd_write_error' :
                          d.sd_ok ? 'ok' : sdRequested ? 'no_card' : 'sd_off';
-        const sdAlarm = sdStatus === 'sd_write_error' || sdStatus === 'no_card';
-        const sdError = document.getElementById('sysErr');
-        sdError.style.display = sdAlarm ? 'block' : 'none';
-        if(sdAlarm) sdError.innerText = T(sdStatus);
         const safeEl=document.getElementById('safeErr'); if(d.safe_lock){ safeEl.style.display='block'; safeEl.innerText=T('safe_cutoff')+(d.alarm&&d.alarm!=='OK'?': '+d.alarm:''); } else safeEl.style.display='none';
         renderSDStatus();
         if(d.sd_supported && d.sd_ok && sdListState !== 'ready' && !sdListRequest) loadFiles();
