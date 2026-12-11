@@ -2085,7 +2085,8 @@ void handleServiceBmsDiag() {
   }
 
   String j = "{";
-  j += "\"ok\":true,";
+  const bool any_ok = manu_ok || date_ok || alarm_ok || sys_ok || hist_ok || aval_ok;
+  j += "\"ok\":" + String(any_ok ? "true" : "false") + ",";
   j += "\"id\":" + String(id) + ",";
 
   j += "\"manufacturer\":{\"ok\":" + String(manu_ok ? "true" : "false");
