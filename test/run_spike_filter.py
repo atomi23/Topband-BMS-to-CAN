@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[1]
-sources = [pathlib.Path(path) for path in sys.argv[1:]] or sorted(root.glob("TopbandV2_05_*.ino"))
+sources = [pathlib.Path(path) for path in sys.argv[1:]] or sorted(root.glob("TopbandV2_06_*.ino"))
 patterns = [
     r"^#define MAX_BMS\s+\d+",
     r"^unsigned long stat_rx_count = [^;]+;",

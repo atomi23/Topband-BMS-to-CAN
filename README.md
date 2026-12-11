@@ -1,4 +1,4 @@
-# 🔋 Topband / Victron Gateway V2.05 „Universal Master“
+# 🔋 Topband / Victron Gateway V2.06 „Universal Master“
 
 **Deutsch** · [English](README.en.md)
 
@@ -6,7 +6,7 @@
 
 Ein ESP32-basiertes Gateway, das Topband-BMS-Batterien (z.B. **EET, Power Queen, AmpereTime, Redodo**, etc.) über RS485 ausliest, intelligent managt und als natives BMS über CAN-Bus an **Victron GX** (Cerbo, MultiPlus), **Deye** oder **SMA** sendet.
 
-**Aktuelles Release:** [v2.05](https://github.com/atomi23/Topband-BMS-to-CAN/releases/tag/v2.05)
+**Aktuelles Release:** [v2.06](https://github.com/atomi23/Topband-BMS-to-CAN/releases/tag/v2.06)
 
 ## Schnellzugriff
 
@@ -14,7 +14,7 @@ Ein ESP32-basiertes Gateway, das Topband-BMS-Batterien (z.B. **EET, Power Queen,
 - [Hardware und Verkabelung](docs/hardware.md) · [Bezugsquellen](docs/hardware.md#bezugsquellen) · [Zubehör](docs/hardware.md#zubehör)
 - [Webinterface und Einstellungen](docs/webinterface.md) · [Dashboard-Screenshots](docs/webinterface.md#dashboard) · [Web-Login (optional)](docs/webinterface.md#web-login-optional)
 - [MQTT und Home Assistant](docs/mqtt.md)
-- [Änderungen in V2.05](docs/installation.md#neu-in-v205) · [Versionshinweise](RELEASE_NOTES_V2_05.md)
+- [Änderungen in V2.06](docs/installation.md#neu-in-v206) · [Versionshinweise](RELEASE_NOTES_V2_06.md)
 
 ## Sicherheit und Nutzung
 

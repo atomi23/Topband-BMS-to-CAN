@@ -4,30 +4,30 @@
 
 [← Documentation overview](../README.en.md)
 
-On this page: [Downloads](#downloads) · [Configure the code](#configure-the-code) · [Arduino IDE settings](#arduino-ide-settings) · [First start](#first-start) · [What's new in V2.05](#whats-new-in-v205)
+On this page: [Downloads](#downloads) · [Configure the code](#configure-the-code) · [Arduino IDE settings](#arduino-ide-settings) · [First start](#first-start) · [What's new in V2.06](#whats-new-in-v206)
 
 ## Downloads
 
 Flash or compile a ready-made profile, or select your board and mode in the source sketch.
 
-Current release: **[v2.05](https://github.com/atomi23/Topband-BMS-to-CAN/releases/tag/v2.05)**
+Current release: **[v2.06](https://github.com/atomi23/Topband-BMS-to-CAN/releases/tag/v2.06)**
 
 | File | Purpose |
 |---|---|
-| `TopbandV2_05_source.ino` | Canonical source (choose a board at the top) |
-| `TopbandV2_05_profile_LilyGo_TCAN485_WLAN.ino` | Preconfigured LilyGo profile |
-| `TopbandV2_05_profile_WaveshareS3_Minimal_WLAN.ino` | Preconfigured Waveshare S3 profile |
-| `TopbandV2_05_profile_M5Stack_COMMU_WLAN.ino` | M5Stack + COMMU profile (libraries: M5Unified, mcp_can) |
-| `TopbandV2_05_LilyGo_TCAN485_WLAN_merged.bin` | Web flasher (offset `0x0`) |
-| `TopbandV2_05_M5Stack_COMMU_WLAN_merged.bin` | Web flasher (offset `0x0`) |
-| `TopbandV2_05_WaveshareS3_Minimal_WLAN_merged.bin` | Web flasher (offset `0x0`, 8 MB flash) |
+| `TopbandV2_06_source.ino` | Canonical source (choose a board at the top) |
+| `TopbandV2_06_profile_LilyGo_TCAN485_WLAN.ino` | Preconfigured LilyGo profile |
+| `TopbandV2_06_profile_WaveshareS3_Minimal_WLAN.ino` | Preconfigured Waveshare S3 profile |
+| `TopbandV2_06_profile_M5Stack_COMMU_WLAN.ino` | M5Stack + COMMU profile (libraries: M5Unified, mcp_can) |
+| `TopbandV2_06_LilyGo_TCAN485_WLAN_merged.bin` | Web flasher (offset `0x0`) |
+| `TopbandV2_06_M5Stack_COMMU_WLAN_merged.bin` | Web flasher (offset `0x0`) |
+| `TopbandV2_06_WaveshareS3_Minimal_WLAN_merged.bin` | Web flasher (offset `0x0`, 8 MB flash) |
 | `SHA256SUMS` | SHA-256 checksums for the release files |
 
 Use [web.esphome.io](https://web.esphome.io/) or [Adafruit WebSerial ESPTool](https://adafruit.github.io/Adafruit_WebSerial_ESPTool/) and select the **merged.bin** file from the release.
 
 ## Configure the code
 
-Open `TopbandV2_05_source.ino` (or a ready `TopbandV2_05_profile_*.ino`) in Arduino IDE. At the top, select exactly one board and mode:
+Open `TopbandV2_06_source.ino` (or a ready `TopbandV2_06_profile_*.ino`) in Arduino IDE. At the top, select exactly one board and mode:
 
 ```cpp
 // 1. HARDWARE (Select ONE)
@@ -73,10 +73,10 @@ See [Hardware and wiring](hardware.en.md#where-to-buy) for buying links.
 
 Next: [Web interface and settings](webinterface.en.md) or [MQTT and Home Assistant](mqtt.en.md).
 
-## What's new in V2.05
+## What's new in V2.06
 
-- After a timeout, the SD file list is retried on the next poll.
-- CAN fault details stay visible when switching languages during a data outage; switching away from the Live theme restores the selected theme's background.
-- The settings form flags over-limit Web UI passwords at the field and blocks submission.
+- SD fault details stay visible when switching languages during a data outage.
+- BMS diagnostics reports a failure if none of the six reads returns usable data.
+- The SD file list can be refreshed without reloading the page or losing unsaved settings.
 
-[Release notes (German)](../RELEASE_NOTES_V2_05.md)
+[Release notes (German)](../RELEASE_NOTES_V2_06.md)
