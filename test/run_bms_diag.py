@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from playwright.sync_api import sync_playwright
+
+from run_dashboard_offline import chrome, dashboard_html, firmware_data, root
+
+
+SECTIONS = ("manufacturer", "date", "alarm", "system", "historical", "analog")
+SAMPLES = (
+    ("hw", "Test"), ("year", 2026), ("status_count", 1),
+    ("module_high_v", 57.6), ("event", 1), ("pack_v", 50.0),
+)
+
+
+def build_handler(text, build):
+    types = [
+        r"^#define (?:TB_INFO_MAX|MAX_BMS) \d+$",
+        r"^struct TB(?:Frame|Date|SysParam|AlarmInfoParsed|AnalogDiag) \{.*?^\};",
+        r"^(?:uint64_t|unsigned long|uint8_t) g_bms_alarm_\w+\[MAX_BMS\];",
+    ]
+    functions = [
+        r"^uint16_t get_u16\(.*?\}$",
+        r"^const uint64_t TB_CRITICAL_ALARM_MASK =[^;]+;",
+    ] + [
+        rf"^(?:const )?\w+\*? {name}\([^;]*?\) \{{.*?^\}}" for name in (
+            "tbSelectSocValue", "tbKelvin10ToC", "tbParseManufacturerFromFrame",
+            "tbParseDateFromFrame", "tbParseAlarmInfoFromFrame", "tbParseSystemParameterFromFrame",
+            "tbParseHistoricalFirstFromFrame", "tbParseAnalogDiagFromFrame", "tbAlarmBitName",
+            "tbHasCriticalAlarm", "jsonEscape", "u64Hex", "tbBuildAutoCfgSuggestion",
+            "tbSystemParamPlausible", "svcParseBmsId", "svcArgFloat", "handleServiceBmsDiag",
+        )
+    ]
+    for header, patterns in (("bms_diag_types.h", types), ("bms_diag_paths.h", functions)):
+        (build / header).write_text("\n".join(
+            part for pattern in patterns for part in re.findall(pattern, text, re.M | re.S)
+        ) + "\n")
+    binary = build / "bms_diag"
+    subprocess.run(["c++", "-std=c++11", "-Wall", "-Wextra", "-Werror",
+                    "-I", str(build), str(root / "test/bms_diag.cpp"), "-o", str(binary)], check=True)
+    return binary
+
+
+def host_case(binary, name, mask, invalid_system=False):
+    status, content_type, body = subprocess.check_output(
+        [str(binary), str(mask), *(["invalid"] if invalid_system else [])], text=True,
+    ).splitlines()
+    result = json.loads(body)
+    usable = mask if not invalid_system else 0
+    assert status == "200" and content_type == "application/json" and result["id"] == 0, result
+    for index, (section, (field, value)) in enumerate(zip(SECTIONS, SAMPLES)):
+        actual = result[section]
+        expected_ok = bool(usable & (1 << index))
+        assert actual["ok"] is expected_ok, actual
+        if expected_ok:
+            assert actual[field] == value, actual
+        else:
+            error = "system parameter out of plausible range" if invalid_system and section == "system" else "No response"
+            assert actual["err"] == error, actual
+    assert result["autocfg"]["ok"] is bool(usable & (1 << SECTIONS.index("system"))), result
+    passed = result["ok"] is bool(usable)
+    print(f"{'PASS' if passed else 'FAIL'} host {name}: HTTP {status}, ok={result['ok']} (expected {bool(usable)})")
+    return passed, body
+
+
+def check_browser(browser, html, dashboard, responses, screenshot):
+    page = browser.new_page(viewport={"width": 1280, "height": 900})
+    scenario = "all fail"
+
+    def route(request):
+        url = urlsplit(request.request.url)
+        if url.path == "/":
+            request.fulfill(content_type="text/html", body=html)
+        elif url.path == "/data":
+            request.fulfill(content_type="application/json", body=dashboard)
+        elif url.path == "/svc/bms":
+            assert parse_qs(url.query)["id"] == ["0"]
+            request.fulfill(content_type="application/json", body=responses[scenario])
+        else:
+            request.fulfill(status=404)
+
+    try:
+        page.route("**/*", route)
+        page.goto("http://topband.test/")
+        page.locator("#l-svc").click()
+        page.locator("#svc_bms").select_option("0")
+        passed = True
+        cases = (
+            ("all fail", "DE", "Service-Lesen fehlgeschlagen"),
+            ("manufacturer only", "DE", "Service-Daten geladen"),
+            ("all succeed", "DE", "Service-Daten geladen"),
+            ("all fail", "EN", "Service read failed"),
+        )
+        for scenario, language, expected in cases:
+            if page.locator("#btnLang").inner_text() != language:
+                page.locator("#btnLang").click()
+            page.locator("#l-svc-read").click()
+            page.wait_for_function("document.getElementById('svc_out').textContent !== ''")
+            actual = page.locator("#svc_stat").inner_text()
+            assert json.loads(page.locator("#svc_out").inner_text()) == json.loads(responses[scenario])
+            correct = actual == expected
+            print(f"{'PASS' if correct else 'FAIL'} Chrome {scenario} [{language}]: {actual!r} (expected {expected!r})")
+            passed &= correct
+            if screenshot and scenario == "all fail" and language == "DE":
+                page.locator("#l-svc").locator("..").screenshot(path=screenshot)
+        return passed
+    finally:
+        page.close()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("sketch", type=Path, nargs="*", default=sorted(root.glob("TopbandV2_05_*.ino")))
+    parser.add_argument("--screenshot", type=Path, help="save the all-fail Chrome view (one sketch only)")
+    args = parser.parse_args()
+    if args.screenshot and len(args.sketch) != 1:
+        parser.error("--screenshot requires one sketch")
+
+    passed = True
+    with tempfile.TemporaryDirectory(prefix="bms-diag-") as directory, sync_playwright() as playwright:
+        build = Path(directory)
+        browser = playwright.chromium.launch(executable_path=chrome)
+        for source in args.sketch:
+            print(source.name, flush=True)
+            text = source.read_text()
+            binary = build_handler(text, build)
+            scenarios = [("all fail", 0), ("all succeed", 63)]
+            scenarios += [(f"{section} only", 1 << index) for index, section in enumerate(SECTIONS)]
+            responses = {}
+            for scenario, mask in scenarios:
+                correct, responses[scenario] = host_case(binary, scenario, mask)
+                passed &= correct
+            correct, _ = host_case(binary, "implausible system reply only", 1 << SECTIONS.index("system"), True)
+            passed &= correct
+            passed &= check_browser(browser, dashboard_html(text), firmware_data(text, build), responses, args.screenshot)
+        browser.close()
+    return not passed
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
