@@ -94,6 +94,58 @@ addEventListener('DOMContentLoaded', async () => {
 </script>"""
 
 
+LIST_REFRESH_PROBE = """<script>
+const readings = %s;
+Object.assign(readings, {sd_ok: true, sd_supported: true});
+const nextTask = () => new Promise(resolve => setTimeout(resolve, 0));
+let files = [];
+let listRequests = 0;
+const downloads = [];
+const unexpectedRequests = [];
+const errors = [];
+addEventListener('unhandledrejection', event => errors.push(String(event.reason)));
+window.open = url => downloads.push(url);
+window.fetch = async url => {
+  if (url === '/data') return {ok: true, json: async () => structuredClone(readings)};
+  if (url === '/sd/list') {
+    listRequests++;
+    return {ok: true, json: async () => structuredClone(files)};
+  }
+  unexpectedRequests.push(url);
+};
+addEventListener('DOMContentLoaded', async () => {
+  const settings = document.getElementById('l-set').parentElement;
+  const field = document.getElementById('i_ntp');
+  const snapshot = () => ({
+    status: document.getElementById('sd_stat').innerText,
+    files: document.querySelector('#fileTable td')?.innerText || '',
+    listRequests
+  });
+  settings.open = true;
+  update();
+  await nextTask();
+  const initial = snapshot();
+  field.value = 'unsaved.example';
+  files = [{name: 'log.csv', size: 1024}];
+  for (let i = 0; i < 3; i++) {
+    update();
+    await nextTask();
+  }
+  const afterPolls = snapshot();
+  const refresh = document.getElementById('btn-sd-refresh');
+  const button = refresh && {visible: refresh.getClientRects().length > 0, text: refresh.innerText};
+  refresh?.click();
+  await nextTask();
+  document.querySelector('#fileTable button')?.click();
+  document.body.dataset.probe = JSON.stringify({
+    initial, afterPolls, button, afterRefresh: snapshot(), downloads, errors,
+    unexpectedRequests, settingsOpen: settings.open, unsaved: field.value,
+    reloaded: performance.getEntriesByType('navigation')[0].type === 'reload'
+  });
+});
+</script>"""
+
+
 LIST_DEADLINE_PROBE = """<script>
 const {readings, scenario} = %s;
 Object.assign(readings, {sd_ok: true, sd_supported: true});
@@ -188,6 +240,17 @@ def check_dashboard(source, text, build):
         else:
             print(f"FAIL {source.name}: {label}: {result}")
             failed = True
+    result = browser_probe(build / "list-refresh.html", html, json.dumps(data), LIST_REFRESH_PROBE)
+    expected = {
+        "initial": empty_list, "afterPolls": empty_list,
+        "button": {"visible": True, "text": "Dateiliste aktualisieren"},
+        "afterRefresh": dict(recovered, listRequests=2), "downloads": ["/sd/download?file=/log.csv"],
+        "errors": [], "unexpectedRequests": [], "settingsOpen": True, "unsaved": "unsaved.example",
+        "reloaded": False,
+    }
+    label = "refresh finds and can download a new log.csv without reloading or losing unsaved settings"
+    print(f"{'PASS' if result == expected else 'FAIL'} {source.name}: {label}: {result}")
+    failed |= result != expected
     for scenario in ("fetch", "body", "replacement"):
         result = browser_probe(build / f"list-{scenario}.html", html,
                                json.dumps({"readings": data, "scenario": scenario}),
