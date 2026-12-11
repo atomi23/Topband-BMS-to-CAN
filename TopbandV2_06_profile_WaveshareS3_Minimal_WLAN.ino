@@ -1,4 +1,4 @@
-/* TOPBAND / VICTRON GATEWAY V2.05
+/* TOPBAND / VICTRON GATEWAY V2.06
    - Fix: MQTT "Full Data" liefert BMS-Detaildaten inkl. Zellspannungen
    - Fix: Robuste Grad-Anzeige im Webinterface (&deg; statt Encoding-Probleme)
    - Fix: Klarere Labels fuer Einstellfelder im Webinterface
@@ -18,8 +18,8 @@
 // ==========================================
 // 1. HARDWARE (genau EINS aktivieren)
 // ==========================================
-#define BOARD_LILYGO
-// #define BOARD_WAVESHARE
+// #define BOARD_LILYGO
+#define BOARD_WAVESHARE
 // #define BOARD_M5STACK
 
 // ==========================================
@@ -32,7 +32,7 @@
 const char* FIXED_SSID = ""; 
 const char* FIXED_PASS = "";
 const char *HOSTNAME = "Topband-Gateway"; 
-const char *FW_VERSION = "2.05";
+const char *FW_VERSION = "2.06";
 
 #define MAX_BMS 16
 
