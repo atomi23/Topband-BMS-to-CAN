@@ -2405,7 +2405,7 @@ body[data-stale] :is(#mainGrid,#canErr,#sysErr,#safeErr,#v_chg,#v_dis,#v_t_chg,#
 <div><label class="field-lbl" id="l-web-pass" for="i_web_pw">New Web UI password</label><input type="password" class="inp-sm" name="web_pw" id="i_web_pw" autocomplete="new-password" aria-describedby="web-pw-error l-web-pass-hint"><div class="field-err" id="web-pw-error" aria-live="polite" hidden></div></div>
 <div><label class="check-lbl"><input type="checkbox" name="web_pw_clear" id="i_web_pw_clear"> <span id="l-web-pass-clear">Clear password and disable login</span></label></div>
 <div style="grid-column:1/-1;" id="l-web-pass-hint">Sign in as admin. Leave blank to keep the current password. Max. 180 bytes (umlauts and other special characters count as 2–4). HTTP is unencrypted; use only on a trusted network.</div>
-<div style="grid-column:1/-1;font-weight:bold;margin-top:10px;" id="l-logging">LOGGING</div><div style="grid-column:1/-1;display:flex;gap:15px;flex-wrap:wrap;"><label class="check-lbl"><input type="checkbox" name="sd_en" id="i_sd"> <span id="l-sd">Enable SD Logging</span></label><label class="check-lbl"><input type="checkbox" name="debug" id="i_debug"> <span id="l-debug">Enable Debug</span></label><label class="check-lbl" style="color:#ef4444;"><input type="checkbox" name="spy" id="i_spy"> <span id="l-spy">Enable Raw Spy</span></label></div><div id="sd_section" style="grid-column:1/-1;"><div style="font-size:0.8rem;color:#aaa;" id="sd_stat">Checking SD...</div><div id="sd_hint" style="font-size:0.75rem;color:#ef4444;margin-bottom:10px;">Format: FAT32 (Max 32GB)</div><div id="sd_delete_error" role="alert" hidden style="font-size:0.8rem;color:#f87171;"></div><table class="file-tbl" id="fileTable"></table><div style="margin-top:10px;"><button type="button" class="btn" style="background:#ef4444;" id="btn-wipe" onclick="if(confirm(T('confirm_wipe'))) deleteSD('/sd/clear?all=1', true)">WIPE SD</button></div></div>
+<div style="grid-column:1/-1;font-weight:bold;margin-top:10px;" id="l-logging">LOGGING</div><div style="grid-column:1/-1;display:flex;gap:15px;flex-wrap:wrap;"><label class="check-lbl"><input type="checkbox" name="sd_en" id="i_sd"> <span id="l-sd">Enable SD Logging</span></label><label class="check-lbl"><input type="checkbox" name="debug" id="i_debug"> <span id="l-debug">Enable Debug</span></label><label class="check-lbl" style="color:#ef4444;"><input type="checkbox" name="spy" id="i_spy"> <span id="l-spy">Enable Raw Spy</span></label></div><div id="sd_section" style="grid-column:1/-1;"><div style="font-size:0.8rem;color:#aaa;" id="sd_stat">Checking SD...</div><div id="sd_hint" style="font-size:0.75rem;color:#ef4444;margin-bottom:10px;">Format: FAT32 (Max 32GB)</div><div id="sd_delete_error" role="alert" hidden style="font-size:0.8rem;color:#f87171;"></div><table class="file-tbl" id="fileTable"></table><div style="margin-top:10px;"><button type="button" class="btn" id="btn-sd-refresh" hidden onclick="loadFiles()">Refresh file list</button> <button type="button" class="btn" style="background:#ef4444;" id="btn-wipe" onclick="if(confirm(T('confirm_wipe'))) deleteSD('/sd/clear?all=1', true)">WIPE SD</button></div></div>
 <div style="grid-column:1/-1;font-weight:bold;margin-top:10px;color:#f59e0b;" id="l-profi">PRO MODE</div>
 <div class="box" style="margin-bottom:10px;text-align:left;grid-column:1/-1;"><div style="font-weight:bold;border-bottom:1px solid #555;margin-bottom:5px;">AKTIVE GRENZWERTE (Info):</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:0.8rem;">
 <div>Laden: <span id="v_chg" style="color:#10b981">--</span></div>
@@ -2428,6 +2428,7 @@ de:{
 'chart_power':'LEISTUNG (48h)','chart_energy':'ENERGIE (7 Tage)','today':'HEUTE','status':'Status','ok':'OK','no_card':'KEINE KARTE','sys_error':'SYSTEMFEHLER (SD?)','safe_cutoff':'SICHERHEITSABSCHALTUNG AKTIV!',
 'can_error':'CAN FEHLER','sd_write_error':'SD SCHREIBFEHLER','sd_off':'AUS','sd_unsupported':'NICHT UNTERSTUETZT','confirm_expert':'EXPERTENMODUS WARNUNG!','confirm_wipe':'ALLE LOGS LOESCHEN?','no_files':'Keine Dateien gefunden.','sd_delete_error':'SD-Dateien konnten nicht geloescht werden.',
 'sd_list_error':'SD-Dateien konnten nicht geladen werden.',
+'btn-sd-refresh':'Dateiliste aktualisieren',
 'download':'DL','delete':'DEL','delete_file':'Datei loeschen','bms':'BMS','diff':'Diff','soh':'SOH','cells':'Zellen','no_data':'Keine Daten','wipe_sd':'SD LOESCHEN',
 'l-svc':'BMS Service / Diagnose','l-svc-bms':'BMS ID','l-svc-cellbuf':'Buffer Zelle (mV)','l-svc-packbuf':'Buffer Pack (V)','l-svc-tempbuf':'Buffer Temp (C)','l-svc-currbuf':'Buffer Strom (%)','l-svc-read':'Lesen','l-svc-settime':'Uhr setzen','l-svc-apply':'AutoCfg uebernehmen',
 'svc_ready':'Bereit','svc_reading':'Lese Service-Daten ...','svc_read_ok':'Service-Daten geladen','svc_read_fail':'Service-Lesen fehlgeschlagen','svc_set':'Setze BMS-Uhr ...','svc_set_ok':'BMS-Uhr aktualisiert','svc_set_fail':'Uhr setzen fehlgeschlagen','svc_apply':'Wende Auto-Config an ...','svc_apply_ok':'Auto-Config angewendet','svc_apply_fail':'Auto-Config fehlgeschlagen','ha_send_ok':'HA Discovery gesendet','ha_send_fail':'HA Discovery senden fehlgeschlagen','ha_clear_ok':'HA Discovery aufgeraeumt','ha_clear_fail':'HA Discovery aufraeumen fehlgeschlagen','svc_apply_hint':'Easy-Wizard hat Laufzeitwerte gesetzt. Bitte SPEICHERN & NEUSTART fuer Persistenz.','wiz_title':'Ersteinrichtung','wiz_text':'Wizard: Protokoll/MQTT setzen. Batterie-Schutzwerte bleiben feste Standardwerte, ausser im Expertenmodus.','wiz_auto':'Standard (Fixwerte)','wiz_reco':'Standard (Fixwerte)','wiz_expert':'Experte (manuell)','wiz_bms':'Wie viele BMS?','wiz_cells_q':'Zellenzahl (0=Auto)','wiz_mqtt':'MQTT nutzen?','wiz_mq_ip':'MQTT Broker IP','wiz_mq_port':'MQTT Port','wiz_mq_user':'MQTT Benutzer','wiz_mq_pass':'MQTT Passwort','wiz_apply':'Wizard anwenden','wiz_skip_btn':'Wizard ueberspringen','wiz_done_auto':'Auto-Profil gesetzt. Bitte SPEICHERN & NEUSTART.','wiz_done_reco':'Standardprofil gesetzt. Bitte SPEICHERN & NEUSTART.','wiz_done_expert':'Expertenprofil gesetzt. Bitte SPEICHERN & NEUSTART.','wiz_skip':'Wizard uebersprungen. Du kannst Expert Mode oder manuell nutzen.'
@@ -2442,6 +2443,7 @@ en:{
 'chart_power':'POWER (48h)','chart_energy':'ENERGY (7 Days)','today':'TODAY','status':'Status','ok':'OK','no_card':'NO CARD','sys_error':'SYSTEM ERROR (SD?)','safe_cutoff':'SAFETY CUTOFF ACTIVE!',
 'can_error':'CAN ERROR','sd_write_error':'SD WRITE ERROR','sd_off':'OFF','sd_unsupported':'NOT SUPPORTED','confirm_expert':'EXPERT MODE WARNING!','confirm_wipe':'DELETE ALL LOGS?','no_files':'No files found.','sd_delete_error':'Could not delete SD files.',
 'sd_list_error':'Could not load SD files.',
+'btn-sd-refresh':'Refresh file list',
 'download':'DL','delete':'DEL','delete_file':'Delete file','bms':'BMS','diff':'Diff','soh':'SOH','cells':'Cells','no_data':'No data','wipe_sd':'WIPE SD',
 'l-svc':'BMS Service / Diagnostics','l-svc-bms':'BMS ID','l-svc-cellbuf':'Buffer Cell (mV)','l-svc-packbuf':'Buffer Pack (V)','l-svc-tempbuf':'Buffer Temp (C)','l-svc-currbuf':'Buffer Current (%)','l-svc-read':'Read','l-svc-settime':'Set Time','l-svc-apply':'Apply AutoCfg',
 'svc_ready':'Ready','svc_reading':'Reading service data ...','svc_read_ok':'Service data loaded','svc_read_fail':'Service read failed','svc_set':'Setting BMS time ...','svc_set_ok':'BMS time updated','svc_set_fail':'Time set failed','svc_apply':'Applying auto config ...','svc_apply_ok':'Auto config applied','svc_apply_fail':'Auto config failed','ha_send_ok':'HA discovery sent','ha_send_fail':'HA discovery send failed','ha_clear_ok':'HA discovery cleared','ha_clear_fail':'HA discovery clear failed','svc_apply_hint':'Easy wizard applied runtime values. Please SAVE REBOOT to persist.','wiz_title':'First setup','wiz_text':'Wizard sets protocol/MQTT. Battery protection values stay fixed defaults unless Expert mode is enabled.','wiz_auto':'Standard (fixed)','wiz_reco':'Standard (fixed)','wiz_expert':'Expert (manual)','wiz_bms':'How many BMS?','wiz_cells_q':'Cell count (0=Auto)','wiz_mqtt':'Use MQTT?','wiz_mq_ip':'MQTT Broker IP','wiz_mq_port':'MQTT Port','wiz_mq_user':'MQTT User','wiz_mq_pass':'MQTT Password','wiz_apply':'Apply wizard','wiz_skip_btn':'Skip wizard','wiz_done_auto':'Auto profile applied. Please SAVE REBOOT.','wiz_done_reco':'Standard profile applied. Please SAVE REBOOT.','wiz_done_expert':'Expert profile selected. Please SAVE REBOOT.','wiz_skip':'Wizard skipped. You can use Expert Mode or manual settings.'
@@ -2677,6 +2679,8 @@ async function loadFiles(){
   sdListRequest?.abort();
   const request = new AbortController();
   sdListRequest = request;
+  const refresh = document.getElementById('btn-sd-refresh');
+  refresh.disabled = true;
   const t = document.getElementById('fileTable');
   const timeout = setTimeout(()=>request.abort(), SD_LIST_TIMEOUT_MS);
   try {
@@ -2697,6 +2701,7 @@ async function loadFiles(){
     clearTimeout(timeout);
     if(sdListRequest === request) {
       sdListRequest = null;
+      refresh.disabled = false;
       renderSDStatus();
     }
   }
@@ -2934,7 +2939,9 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
         if(sdAlarm) sdError.innerText = T(sdStatus);
         const safeEl=document.getElementById('safeErr'); if(d.safe_lock){ safeEl.style.display='block'; safeEl.innerText=T('safe_cutoff')+(d.alarm&&d.alarm!=='OK'?': '+d.alarm:''); } else safeEl.style.display='none';
         renderSDStatus();
-        if(d.sd_supported && d.sd_ok && sdListState !== 'ready' && !sdListRequest) loadFiles();
+        const sdMounted = d.sd_supported && d.sd_ok;
+        document.getElementById('btn-sd-refresh').hidden = !sdMounted;
+        if(sdMounted && sdListState !== 'ready' && !sdListRequest) loadFiles();
         document.getElementById('log').innerHTML=d.log;
         for(const id of ['i_sd', 'i_spy']) {
             const checkbox = document.getElementById(id);
