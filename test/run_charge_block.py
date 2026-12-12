@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[1]
-source = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else root / "TopbandV2_06_source.ino"
+source = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else root / "TopbandV2_07_source.ino"
 text = source.read_text()
 
 

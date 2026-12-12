@@ -8,7 +8,7 @@ import tempfile
 
 
 root = pathlib.Path(__file__).resolve().parents[1]
-sources = [pathlib.Path(path) for path in sys.argv[1:]] or sorted(root.glob("TopbandV2_06_*.ino"))
+sources = [pathlib.Path(path) for path in sys.argv[1:]] or sorted(root.glob("TopbandV2_07_*.ino"))
 
 # SHA-256 of sorted topic/payload/retain records captured from 0d5b455 (V2.03).
 baseline = {

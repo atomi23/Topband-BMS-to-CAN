@@ -8,7 +8,7 @@ Auf dieser Seite: [Dashboard](#dashboard) · [Web-Login (optional)](#web-login-o
 
 ## Dashboard
 
-Die Screenshots stammen aus einem älteren V2.03-Stand. Im aktuellen `main` heißt die Prozent-Kachel **LADESTAND**; **KAPAZITAET** zeigt weiterhin die Kapazität in Ah. Der Browser-Tab (`Topband V2.06`) und die Dashboard-Überschrift (`Topband V2.06 Master`) werden aus `FW_VERSION` gebildet.
+Die Screenshots stammen aus einem älteren V2.03-Stand. Im aktuellen `main` heißt die Prozent-Kachel **LADESTAND**; **KAPAZITAET** zeigt weiterhin die Kapazität in Ah. Der Browser-Tab (`Topband V2.07`) und die Dashboard-Überschrift (`Topband V2.07 Master`) werden aus `FW_VERSION` gebildet.
 
 Das Dashboard versucht alle zwei Sekunden, neue Daten über `/data` abzurufen. Solange eine Anfrage läuft, werden weitere Abfragen übersprungen. Ist die Antwort nach fünf Sekunden noch nicht vollständig eingegangen, bricht der Browser die Anfrage ab.
 
