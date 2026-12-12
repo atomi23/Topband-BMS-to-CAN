@@ -114,6 +114,158 @@ def check_browser(browser, html, dashboard, responses, screenshot):
         page.close()
 
 
+def check_set_time_browser(browser, html, dashboard, diag_ok_body):
+    page = browser.new_page(viewport={"width": 1280, "height": 900})
+    diag_by_id = {
+        "0": diag_ok_body,
+        "1": json.dumps({**json.loads(diag_ok_body), "id": 1}),
+    }
+    requests = []
+    pending_time_routes = []
+    pending_apply_routes = []
+
+    def route(request):
+        url = urlsplit(request.request.url)
+        if url.path == "/":
+            request.fulfill(content_type="text/html", body=html)
+        elif url.path == "/data":
+            request.fulfill(content_type="application/json", body=dashboard)
+        elif url.path == "/svc/bms/time/set":
+            pack_id = parse_qs(url.query).get("id", [""])[0]
+            requests.append((url.path, pack_id))
+            pending_time_routes.append(request)
+        elif url.path == "/svc/autocfg/apply":
+            pack_id = parse_qs(url.query).get("id", [""])[0]
+            requests.append((url.path, pack_id))
+            pending_apply_routes.append(request)
+        elif url.path == "/svc/bms":
+            pack_id = parse_qs(url.query).get("id", [""])[0]
+            requests.append((url.path, pack_id))
+            request.fulfill(content_type="application/json", body=diag_by_id[pack_id])
+        else:
+            request.fulfill(status=404)
+
+    def wait_pending(queue, label):
+        for _ in range(100):
+            if queue:
+                return queue.pop(0)
+            page.wait_for_timeout(10)
+        raise AssertionError(f"timed out waiting for {label}")
+
+    def wait_pending_time():
+        return wait_pending(pending_time_routes, "/svc/bms/time/set")
+
+    try:
+        page.route("**/*", route)
+        page.goto("http://topband.test/")
+        page.wait_for_function("document.getElementById('svc_bms').options.length >= 2")
+        page.locator("#l-svc").click()
+
+        passed = True
+        time_ok = json.dumps({"ok": True, "id": 0, "set": {
+            "year": 2026, "month": 12, "day": 12, "hour": 9, "minute": 30, "second": 0,
+        }})
+        time_fail = json.dumps({"ok": False, "err": "No response"})
+
+        # 1. Switch selector 0 -> 1 while Set Time on 0 is pending
+        requests.clear()
+        page.locator("#svc_bms").select_option("0")
+        page.locator("#l-svc-settime").click()
+        pending = wait_pending_time()
+        page.locator("#svc_bms").select_option("1")
+        pending.fulfill(status=200, content_type="application/json", body=time_ok)
+        page.wait_for_function(
+            "document.getElementById('svc_stat').textContent === 'Service-Daten geladen'"
+            " && document.getElementById('svc_out').textContent.includes('manufacturer')"
+        )
+        out = json.loads(page.locator("#svc_out").inner_text())
+        ok = (
+            requests == [("/svc/bms/time/set", "0"), ("/svc/bms", "0")]
+            and out.get("id") == 0
+            and page.locator("#svc_bms").input_value() == "1"
+        )
+        print(f"{'PASS' if ok else 'FAIL'} Chrome set-time switch 0->1: requests={requests}, out.id={out.get('id')}")
+        passed &= ok
+
+        # 2. Stay on 0 while Set Time on 0 is pending
+        requests.clear()
+        page.locator("#svc_bms").select_option("0")
+        page.locator("#l-svc-settime").click()
+        pending = wait_pending_time()
+        pending.fulfill(status=200, content_type="application/json", body=time_ok)
+        page.wait_for_function(
+            "document.getElementById('svc_stat').textContent === 'Service-Daten geladen'"
+            " && document.getElementById('svc_out').textContent.includes('manufacturer')"
+        )
+        out = json.loads(page.locator("#svc_out").inner_text())
+        ok = requests == [("/svc/bms/time/set", "0"), ("/svc/bms", "0")] and out.get("id") == 0
+        print(f"{'PASS' if ok else 'FAIL'} Chrome set-time stay on 0: requests={requests}, out.id={out.get('id')}")
+        passed &= ok
+
+        # 3. Failed Set Time response must not trigger a follow-up read
+        requests.clear()
+        page.locator("#svc_bms").select_option("0")
+        page.locator("#l-svc-settime").click()
+        pending = wait_pending_time()
+        page.locator("#svc_bms").select_option("1")
+        pending.fulfill(status=500, content_type="application/json", body=time_fail)
+        page.wait_for_function("document.getElementById('svc_stat').textContent === 'Uhr setzen fehlgeschlagen'")
+        page.wait_for_timeout(150)
+        out = json.loads(page.locator("#svc_out").inner_text())
+        ok = requests == [("/svc/bms/time/set", "0")] and out == {"ok": False, "err": "No response"}
+        print(f"{'PASS' if ok else 'FAIL'} Chrome set-time failure: requests={requests}, out={out}")
+        passed &= ok
+
+        # 4. Newer Read on pack 1 while Set Time on pack 0 is pending must not be clobbered
+        requests.clear()
+        page.locator("#svc_bms").select_option("0")
+        page.locator("#l-svc-settime").click()
+        pending = wait_pending_time()
+        page.locator("#svc_bms").select_option("1")
+        page.locator("#l-svc-read").click()
+        page.wait_for_function(
+            "document.getElementById('svc_stat').textContent === 'Service-Daten geladen'"
+            " && document.getElementById('svc_out').textContent.includes('\"id\": 1')"
+        )
+        pending.fulfill(status=200, content_type="application/json", body=time_ok)
+        page.wait_for_timeout(150)
+        out = json.loads(page.locator("#svc_out").inner_text())
+        ok = requests == [("/svc/bms/time/set", "0"), ("/svc/bms", "1")] and out.get("id") == 1
+        print(f"{'PASS' if ok else 'FAIL'} Chrome set-time superseded by Read 1: requests={requests}, out.id={out.get('id')}")
+        passed &= ok
+
+        # 5. Apply AutoCfg superseded by Read still syncs applied limits into settings form
+        requests.clear()
+        page.locator("#svc_bms").select_option("0")
+        page.locator("#l-svc-apply").click()
+        pending_apply = wait_pending(pending_apply_routes, "/svc/autocfg/apply")
+        page.locator("#svc_bms").select_option("1")
+        page.locator("#l-svc-read").click()
+        page.wait_for_function(
+            "document.getElementById('svc_stat').textContent === 'Service-Daten geladen'"
+            " && document.getElementById('svc_out').textContent.includes('\"id\": 1')"
+        )
+        pending_apply.fulfill(status=200, content_type="application/json", body=json.dumps({
+            "ok": True,
+            "applied": {"cvl": 54.4, "chg": 45, "dis": 55},
+        }))
+        page.wait_for_function("document.getElementById('i_cvl').value === '54.4'")
+        out = json.loads(page.locator("#svc_out").inner_text())
+        ok = (
+            page.locator("#i_cvl").input_value() == "54.4"
+            and page.locator("#i_chg").input_value() == "45"
+            and page.locator("#i_dis").input_value() == "55"
+            and page.locator("#chk_exp").is_checked()
+            and out.get("id") == 1
+        )
+        print(f"{'PASS' if ok else 'FAIL'} Chrome apply superseded by Read 1: cvl={page.locator('#i_cvl').input_value()}, out.id={out.get('id')}")
+        passed &= ok
+
+        return passed
+    finally:
+        page.close()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("sketch", type=Path, nargs="*", default=sorted(root.glob("TopbandV2_06_*.ino")))
@@ -138,7 +290,10 @@ def main():
                 passed &= correct
             correct, _ = host_case(binary, "implausible system reply only", 1 << SECTIONS.index("system"), True)
             passed &= correct
-            passed &= check_browser(browser, dashboard_html(text), firmware_data(text, build), responses, args.screenshot)
+            html = dashboard_html(text)
+            dashboard = firmware_data(text, build)
+            passed &= check_browser(browser, html, dashboard, responses, args.screenshot)
+            passed &= check_set_time_browser(browser, html, dashboard, responses["all succeed"])
         browser.close()
     return not passed
 
