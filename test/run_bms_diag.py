@@ -122,6 +122,7 @@ def check_set_time_browser(browser, html, dashboard, diag_ok_body):
     }
     requests = []
     pending_time_routes = []
+    pending_apply_routes = []
 
     def route(request):
         url = urlsplit(request.request.url)
@@ -133,6 +134,10 @@ def check_set_time_browser(browser, html, dashboard, diag_ok_body):
             pack_id = parse_qs(url.query).get("id", [""])[0]
             requests.append((url.path, pack_id))
             pending_time_routes.append(request)
+        elif url.path == "/svc/autocfg/apply":
+            pack_id = parse_qs(url.query).get("id", [""])[0]
+            requests.append((url.path, pack_id))
+            pending_apply_routes.append(request)
         elif url.path == "/svc/bms":
             pack_id = parse_qs(url.query).get("id", [""])[0]
             requests.append((url.path, pack_id))
@@ -140,12 +145,15 @@ def check_set_time_browser(browser, html, dashboard, diag_ok_body):
         else:
             request.fulfill(status=404)
 
-    def wait_pending_time():
+    def wait_pending(queue, label):
         for _ in range(100):
-            if pending_time_routes:
-                return pending_time_routes.pop(0)
+            if queue:
+                return queue.pop(0)
             page.wait_for_timeout(10)
-        raise AssertionError("timed out waiting for /svc/bms/time/set")
+        raise AssertionError(f"timed out waiting for {label}")
+
+    def wait_pending_time():
+        return wait_pending(pending_time_routes, "/svc/bms/time/set")
 
     try:
         page.route("**/*", route)
@@ -224,6 +232,33 @@ def check_set_time_browser(browser, html, dashboard, diag_ok_body):
         out = json.loads(page.locator("#svc_out").inner_text())
         ok = requests == [("/svc/bms/time/set", "0"), ("/svc/bms", "1")] and out.get("id") == 1
         print(f"{'PASS' if ok else 'FAIL'} Chrome set-time superseded by Read 1: requests={requests}, out.id={out.get('id')}")
+        passed &= ok
+
+        # 5. Apply AutoCfg superseded by Read still syncs applied limits into settings form
+        requests.clear()
+        page.locator("#svc_bms").select_option("0")
+        page.locator("#l-svc-apply").click()
+        pending_apply = wait_pending(pending_apply_routes, "/svc/autocfg/apply")
+        page.locator("#svc_bms").select_option("1")
+        page.locator("#l-svc-read").click()
+        page.wait_for_function(
+            "document.getElementById('svc_stat').textContent === 'Service-Daten geladen'"
+            " && document.getElementById('svc_out').textContent.includes('\"id\": 1')"
+        )
+        pending_apply.fulfill(status=200, content_type="application/json", body=json.dumps({
+            "ok": True,
+            "applied": {"cvl": 54.4, "chg": 45, "dis": 55},
+        }))
+        page.wait_for_function("document.getElementById('i_cvl').value === '54.4'")
+        out = json.loads(page.locator("#svc_out").inner_text())
+        ok = (
+            page.locator("#i_cvl").input_value() == "54.4"
+            and page.locator("#i_chg").input_value() == "45"
+            and page.locator("#i_dis").input_value() == "55"
+            and page.locator("#chk_exp").is_checked()
+            and out.get("id") == 1
+        )
+        print(f"{'PASS' if ok else 'FAIL'} Chrome apply superseded by Read 1: cvl={page.locator('#i_cvl').input_value()}, out.id={out.get('id')}")
         passed &= ok
 
         return passed
