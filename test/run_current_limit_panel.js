@@ -4,7 +4,7 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const sources = process.argv.length > 2 ? process.argv.slice(2) :
-    fs.readdirSync(root).filter(name => /^TopbandV2_06_.*\.ino$/.test(name))
+    fs.readdirSync(root).filter(name => /^TopbandV2_07_.*\.ino$/.test(name))
         .map(name => path.join(root, name));
 
 const green = '#10b981';

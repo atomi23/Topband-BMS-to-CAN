@@ -268,7 +268,7 @@ def check_set_time_browser(browser, html, dashboard, diag_ok_body):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("sketch", type=Path, nargs="*", default=sorted(root.glob("TopbandV2_06_*.ino")))
+    parser.add_argument("sketch", type=Path, nargs="*", default=sorted(root.glob("TopbandV2_07_*.ino")))
     parser.add_argument("--screenshot", type=Path, help="save the all-fail Chrome view (one sketch only)")
     args = parser.parse_args()
     if args.screenshot and len(args.sketch) != 1:

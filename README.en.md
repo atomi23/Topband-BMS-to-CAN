@@ -1,4 +1,4 @@
-# 🔋 Topband / Victron Gateway V2.06 "Universal Master"
+# 🔋 Topband / Victron Gateway V2.07 "Universal Master"
 
 [Deutsch](README.md) · **English**
 
@@ -6,7 +6,7 @@
 
 An ESP32 gateway reads Topband BMS batteries (e.g. **EET, Power Queen, AmpereTime, Redodo**) over RS485 and presents their data as a native CAN-bus BMS to **Victron** systems (Cerbo GX, MultiPlus), **Deye**, or **SMA**.
 
-**Current release:** [v2.06](https://github.com/atomi23/Topband-BMS-to-CAN/releases/tag/v2.06)
+**Current release:** [v2.07](https://github.com/atomi23/Topband-BMS-to-CAN/releases/tag/v2.07)
 
 ## Quick links
 
@@ -14,7 +14,7 @@ An ESP32 gateway reads Topband BMS batteries (e.g. **EET, Power Queen, AmpereTim
 - [Hardware and wiring](docs/hardware.en.md) · [Where to buy](docs/hardware.en.md#where-to-buy) · [Accessories](docs/hardware.en.md#accessories)
 - [Web interface and settings](docs/webinterface.en.md) · [Dashboard screenshots](docs/webinterface.en.md#dashboard) · [Web UI login (optional)](docs/webinterface.en.md#web-ui-login-optional)
 - [MQTT and Home Assistant](docs/mqtt.en.md)
-- [What's new in V2.06](docs/installation.en.md#whats-new-in-v206) · [Release notes (German)](RELEASE_NOTES_V2_06.md)
+- [What's new in V2.07](docs/installation.en.md#whats-new-in-v207) · [Release notes (German)](RELEASE_NOTES_V2_07.md)
 
 ## Safety and use
 

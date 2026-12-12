@@ -4,30 +4,30 @@
 
 [← Dokumentationsübersicht](../README.md)
 
-Auf dieser Seite: [Downloads](#downloads) · [Code konfigurieren](#code-konfigurieren) · [Arduino-IDE-Einstellungen](#arduino-ide-einstellungen) · [Erster Start](#erster-start) · [Neu in V2.06](#neu-in-v206)
+Auf dieser Seite: [Downloads](#downloads) · [Code konfigurieren](#code-konfigurieren) · [Arduino-IDE-Einstellungen](#arduino-ide-einstellungen) · [Erster Start](#erster-start) · [Neu in V2.07](#neu-in-v207)
 
 ## Downloads
 
-V2.06 ist universell — entweder fertiges **Profil** flashen/kompilieren oder im Source oben Board + Modus wählen.
+V2.07 ist universell — entweder fertiges **Profil** flashen/kompilieren oder im Source oben Board + Modus wählen.
 
-Aktuelles Release: **[v2.06](https://github.com/atomi23/Topband-BMS-to-CAN/releases/tag/v2.06)**
+Aktuelles Release: **[v2.07](https://github.com/atomi23/Topband-BMS-to-CAN/releases/tag/v2.07)**
 
 | Datei | Zweck |
 |---|---|
-| `TopbandV2_06_source.ino` | Maßgeblicher Quellcode (Board oben wählen) |
-| `TopbandV2_06_profile_LilyGo_TCAN485_WLAN.ino` | LilyGo fertig vorkonfiguriert |
-| `TopbandV2_06_profile_WaveshareS3_Minimal_WLAN.ino` | Waveshare S3 fertig vorkonfiguriert |
-| `TopbandV2_06_profile_M5Stack_COMMU_WLAN.ino` | M5Stack + COMMU (Libs: M5Unified, mcp_can) |
-| `TopbandV2_06_LilyGo_TCAN485_WLAN_merged.bin` | Web-Flasher (Offset `0x0`) |
-| `TopbandV2_06_M5Stack_COMMU_WLAN_merged.bin` | Web-Flasher (Offset `0x0`) |
-| `TopbandV2_06_WaveshareS3_Minimal_WLAN_merged.bin` | Web-Flasher (Offset `0x0`, 8 MB Flash) |
-| `SHA256SUMS` | SHA-256-Prüfsummen der Release-Dateien |
+| `TopbandV2_07_source.ino` | Maßgeblicher Quellcode (Board oben wählen) |
+| `TopbandV2_07_profile_LilyGo_TCAN485_WLAN.ino` | LilyGo fertig vorkonfiguriert |
+| `TopbandV2_07_profile_WaveshareS3_Minimal_WLAN.ino` | Waveshare S3 fertig vorkonfiguriert |
+| `TopbandV2_07_profile_M5Stack_COMMU_WLAN.ino` | M5Stack + COMMU (Libs: M5Unified, mcp_can) |
+| `TopbandV2_07_LilyGo_TCAN485_WLAN_merged.bin` | Web-Flasher (Offset `0x0`) |
+| `TopbandV2_07_M5Stack_COMMU_WLAN_merged.bin` | Web-Flasher (Offset `0x0`) |
+| `TopbandV2_07_WaveshareS3_Minimal_WLAN_merged.bin` | Web-Flasher (Offset `0x0`, 8 MB Flash) |
+| `SHA256SUMS.txt` | SHA-256-Prüfsummen der Release-Dateien |
 
 Flashen z.B. über [web.esphome.io](https://web.esphome.io/) oder [Adafruit WebSerial ESPTool](https://adafruit.github.io/Adafruit_WebSerial_ESPTool/) — **merged.bin** wählen.
 
 ## Code konfigurieren
 
-Öffne `TopbandV2_06_source.ino` (oder ein `TopbandV2_06_profile_*.ino`) in der Arduino IDE. Ganz oben den Konfigurations-Bereich setzen:
+Öffne `TopbandV2_07_source.ino` (oder ein `TopbandV2_07_profile_*.ino`) in der Arduino IDE. Ganz oben den Konfigurations-Bereich setzen:
 
 ```cpp
 // 1. HARDWARE (Wähle GENAU EINS)
@@ -41,9 +41,9 @@ Flashen z.B. über [web.esphome.io](https://web.esphome.io/) oder [Adafruit WebS
 ```
 
 Fertige Profile (Board schon gesetzt):
-- `TopbandV2_06_profile_LilyGo_TCAN485_WLAN.ino`
-- `TopbandV2_06_profile_WaveshareS3_Minimal_WLAN.ino`
-- `TopbandV2_06_profile_M5Stack_COMMU_WLAN.ino` (Libs: **M5Unified**, **mcp_can**)
+- `TopbandV2_07_profile_LilyGo_TCAN485_WLAN.ino`
+- `TopbandV2_07_profile_WaveshareS3_Minimal_WLAN.ino`
+- `TopbandV2_07_profile_M5Stack_COMMU_WLAN.ino` (Libs: **M5Unified**, **mcp_can**)
 
 Ein Code für alle Boards. Hardware und Modus oben im Sketch wählen:
 - **Hardware:** `LilyGo T-CAN485`, `Waveshare ESP32-S3` (Mini/Power), `M5Stack + COMMU`.
@@ -77,10 +77,10 @@ Wähle unter Werkzeuge -> Board die passenden Settings:
 
 Weiter: [Webinterface und Einstellungen](webinterface.md) oder [MQTT und Home Assistant](mqtt.md).
 
-## Neu in V2.06
+## Neu in V2.07
 
-- SD-Fehlerdetails bleiben beim Sprachwechsel auch bei einem Datenausfall sichtbar.
-- Die BMS-Diagnose meldet einen Fehler, wenn keiner der sechs Lesevorgänge verwertbare Daten liefert.
-- Die SD-Dateiliste lässt sich aktualisieren, ohne die Seite neu zu laden oder ungespeicherte Einstellungen zu verlieren.
+- SD-Dateiliste und Löschabfrage folgen der gewählten Dashboard-Sprache, ohne die Liste erneut abzurufen.
+- Die zwischengespeicherten Leistungs- und Energiediagramme werden bei geänderter Dashboard-Breite auch während eines Datenausfalls neu gezeichnet.
+- Die BMS-Uhrzeit wird aus dem Pack zurückgelesen, dessen Uhr gestellt wurde, auch wenn inzwischen ein anderes Pack ausgewählt wurde.
 
-[Versionshinweise](../RELEASE_NOTES_V2_06.md)
+[Versionshinweise](../RELEASE_NOTES_V2_07.md)

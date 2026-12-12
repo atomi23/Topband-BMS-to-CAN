@@ -177,8 +177,8 @@ def main():
     parser.add_argument("sources", nargs="*", type=pathlib.Path)
     parser.add_argument("--evidence-dir", type=pathlib.Path)
     args = parser.parse_args()
-    sources = args.sources or sorted(root.glob("TopbandV2_06_*.ino"))
-    evidence_source = next((source for source in sources if source.name == "TopbandV2_06_source.ino"), sources[0])
+    sources = args.sources or sorted(root.glob("TopbandV2_07_*.ino"))
+    evidence_source = next((source for source in sources if source.name == "TopbandV2_07_source.ino"), sources[0])
     if args.evidence_dir:
         args.evidence_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="web-ui-login-") as directory, sync_playwright() as playwright:
