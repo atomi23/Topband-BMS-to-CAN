@@ -146,6 +146,58 @@ addEventListener('DOMContentLoaded', async () => {
 </script>"""
 
 
+LIST_LANGUAGE_PROBE = """<script>
+const readings = %s;
+Object.assign(readings, {sd_ok: true, sd_supported: true});
+const nextTask = () => new Promise(resolve => setTimeout(resolve, 0));
+let files = [];
+let listRequests = 0;
+const confirms = [];
+const unexpectedRequests = [];
+const errors = [];
+addEventListener('unhandledrejection', event => errors.push(String(event.reason)));
+window.confirm = message => {
+  confirms.push(message);
+  return false;
+};
+window.fetch = async url => {
+  if (url === '/data') return {ok: true, json: async () => structuredClone(readings)};
+  if (url === '/sd/list') {
+    listRequests++;
+    return {ok: true, json: async () => structuredClone(files)};
+  }
+  unexpectedRequests.push(url);
+};
+addEventListener('DOMContentLoaded', async () => {
+  const settings = document.getElementById('l-set').parentElement;
+  const snapshot = () => ({
+    files: document.querySelector('#fileTable td')?.innerText || '',
+    listRequests
+  });
+  const switchLanguage = async () => {
+    toggleLang();
+    update();
+    await nextTask();
+  };
+  settings.open = true;
+  update();
+  await nextTask();
+  const initial = snapshot();
+  await switchLanguage();
+  const switched = snapshot();
+  files = [{name: 'log.csv', size: 1024}];
+  document.getElementById('btn-sd-refresh').click();
+  await nextTask();
+  document.querySelector('#fileTable button:last-child').click();
+  await switchLanguage();
+  document.querySelector('#fileTable button:last-child').click();
+  document.body.dataset.probe = JSON.stringify({
+    initial, switched, afterSwitchBack: snapshot(), confirms, errors, unexpectedRequests,
+    reloaded: performance.getEntriesByType('navigation')[0].type === 'reload'
+  });
+});
+</script>"""
+
 LIST_DEADLINE_PROBE = """<script>
 const {readings, scenario} = %s;
 Object.assign(readings, {sd_ok: true, sd_supported: true});
@@ -249,6 +301,17 @@ def check_dashboard(source, text, build):
         "reloaded": False,
     }
     label = "refresh finds and can download a new log.csv without reloading or losing unsaved settings"
+    print(f"{'PASS' if result == expected else 'FAIL'} {source.name}: {label}: {result}")
+    failed |= result != expected
+    result = browser_probe(build / "list-language.html", html, json.dumps(data), LIST_LANGUAGE_PROBE)
+    expected = {
+        "initial": {"files": "Keine Dateien gefunden.", "listRequests": 1},
+        "switched": {"files": "No files found.", "listRequests": 1},
+        "afterSwitchBack": {"files": "log.csv", "listRequests": 2},
+        "confirms": ["Delete file: log.csv?", "Datei loeschen: log.csv?"],
+        "errors": [], "unexpectedRequests": [], "reloaded": False,
+    }
+    label = "switching language translates the file list and delete prompt without reloading the list"
     print(f"{'PASS' if result == expected else 'FAIL'} {source.name}: {label}: {result}")
     failed |= result != expected
     for scenario in ("fetch", "body", "replacement"):
