@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from run_dashboard_offline import chrome, dashboard_html, firmware_data, sources
 
@@ -64,6 +64,83 @@ def render(browser, page, html, data, viewport):
     return probe
 
 
+def chart_state(tab):
+    return tab.locator("#chart").evaluate("""canvas => ({
+      width: canvas.width, cssWidth: canvas.clientWidth, image: canvas.toDataURL(),
+      cache: lastChart, lastSuccess: lastDataUpdate.getTime(),
+      warning: !document.getElementById('dataWarning').hidden,
+      detail: document.getElementById('dataWarningDetail').textContent,
+      mode: chartMode,
+    })""")
+
+
+def resize_failures(browser, html, clock):
+    url = "http://topband.test"
+    wide, narrow = {"width": 1100, "height": 900}, VIEWPORTS[0][1]
+    tab = browser.new_page(viewport=wide, timezone_id="UTC")
+    failures, errors = [], []
+    polls = 0
+    data = {**clock, "days_in": [2.5, 1.5, 3.0, 2.0, 1.0, 1.5, 2.0],
+            "days_out": [1.5, 2.0, 1.0, 2.5, 1.5, 1.0, 2.5]}
+
+    def send_data(route):
+        nonlocal polls
+        polls += 1
+        if polls == 1:
+            route.fulfill(json=data)
+        else:
+            route.fulfill(status=503)
+
+    try:
+        tab.on("pageerror", lambda error: errors.append(str(error)))
+        tab.route(f"{url}/", lambda route: route.fulfill(content_type="text/html", body=html))
+        tab.route(f"{url}/data", send_data)
+        tab.clock.install(time=0)
+        tab.clock.pause_at(1000)
+        tab.goto(url)
+        tab.clock.run_for(2000)
+        expect(tab.locator("#t-soc")).to_have_text("80.0%")
+        live = chart_state(tab)
+        tab.clock.run_for(2000)
+        tab.locator("#dataWarning").wait_for(state="visible")
+        outage = chart_state(tab)
+        if (polls != 2 or outage["lastSuccess"] != live["lastSuccess"]
+                or outage["image"] != live["image"] or not outage["detail"]):
+            failures.append("chart resize: expected the last successful draw and timestamp after the failed poll")
+
+        for mode in ("power", "energy"):
+            if mode == "energy":
+                with tab.expect_response(f"{url}/data") as response:
+                    tab.get_by_role("button", name="48h / 7D").evaluate("button => button.click()")
+                if response.value.status != 503:
+                    failures.append("chart resize: expected a failed request when switching to energy mode")
+            start = chart_state(tab)
+            if start["mode"] != mode or start["width"] != start["cssWidth"]:
+                failures.append(f"{mode} resize: expected an active chart already drawn at the wide layout width")
+            for name, viewport in (("narrow", narrow), ("wide", wide)):
+                before = polls
+                tab.set_viewport_size(viewport)
+                # Let the browser deliver layout notifications without advancing the regular poll.
+                tab.locator("#chart").evaluate("""canvas => new Promise(resolve => {
+                  const observer = new ResizeObserver(() => { observer.disconnect(); resolve(); });
+                  observer.observe(canvas);
+                })""")
+                tab.clock.run_for(250)
+                state = chart_state(tab)
+                if state["width"] != state["cssWidth"]:
+                    failures.append(f"{mode} resize to {name}: bitmap {state['width']} px != CSS {state['cssWidth']} px")
+                if ((name == "wide") != (state["image"] == start["image"])):
+                    failures.append(f"{mode} resize to {name}: expected the cached plot rendered at the new width")
+                if (state["cache"] != live["cache"] or state["lastSuccess"] != live["lastSuccess"]
+                        or not state["warning"] or state["detail"] != outage["detail"]):
+                    failures.append(f"{mode} resize to {name}: cached values or stale warning changed")
+                if polls != before:
+                    failures.append(f"{mode} resize to {name}: resize triggered a /data request")
+    finally:
+        tab.close()
+    return failures + [f"chart resize script error: {error}" for error in errors]
+
+
 def check(browser, source, build):
     text = source.read_text()
     html = dashboard_html(text)
@@ -91,10 +168,12 @@ def check(browser, source, build):
             if outside:
                 failures.append(f"{case}: labels outside the {probe['width']} px canvas: {outside}")
             summary.append(f"{case} {probe['width']} px: {len(names)} labels")
+    failures.extend(resize_failures(browser, html, clock))
     if failures:
         print(f"FAIL {source.name}: " + "; ".join(failures))
         return False
     print(f"PASS {source.name}: no overlapping time labels; " + ", ".join(summary))
+    print(f"PASS {source.name}: cached 48h and 7D charts resize during HTTP 503 without changing data, stale warning or request count")
     return True
 
 
