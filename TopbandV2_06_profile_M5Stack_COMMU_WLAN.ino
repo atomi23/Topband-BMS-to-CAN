@@ -2490,7 +2490,7 @@ function checkWebPassword(){
 webPw.addEventListener('input', checkWebPassword);
 webPwClear.addEventListener('change', checkWebPassword);
 function updateText(){updateSettingsSave();checkWebPassword();const b=document.getElementById('btnLang');if(b)b.innerText=lang.toUpperCase();const t=TR[lang];for(const k in t){const e=document.getElementById(k);if(e)e.innerHTML=t[k];}const ct=document.getElementById('chartTitle');if(ct)ct.innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderCanAlert();const sf=document.getElementById('safeErr');if(sf)sf.innerText=T('safe_cutoff');const wb=document.getElementById('btn-wipe');if(wb)wb.innerText=T('wipe_sd');const ss=document.getElementById('svc_stat');if(ss&&!svcLast)ss.innerText=T('svc_ready');}
-function toggleLang(){lang=(lang==='de'?'en':'de');updateText();renderSDStatus();if(document.body.hasAttribute('data-stale')) updateDataWarning();}
+function toggleLang(){lang=(lang==='de'?'en':'de');updateText();renderSDStatus();renderFiles();if(document.body.hasAttribute('data-stale')) updateDataWarning();}
 function toggleDetails(el){if(!editMode){let det=el.closest('.list-item')?.querySelector('.b-det');if(det)det.style.display=(det.style.display==='none'?'block':'none')}}
 function toggleChartMode(){chartMode=(chartMode==='power')?'energy':'power';document.getElementById('chartTitle').innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderChart();update()}
 function toggleExp(el){let box=document.getElementById('exp_box');if(el.checked){if(confirm(T('confirm_expert'))){document.getElementById('i_easy').checked=false;box.style.display='block'}else{el.checked=false;box.style.display='none'}}else{box.style.display='none'}}
@@ -2667,6 +2667,7 @@ async function deleteSD(url, reloadPage = false){
 let sdStatus = null;
 let sdListState = 'idle';
 let sdListRequest = null;
+let sdFiles = null;
 const SD_LIST_TIMEOUT_MS = 5000;
 function renderSDStatus(){
   if(!sdStatus) return;
@@ -2679,13 +2680,19 @@ function renderSDStatus(){
   status.innerText = T('status') + ': ' + T(listError ? 'sd_list_error' : sdStatus);
   status.style.color = listError ? '#f87171' : '#aaa';
 }
+function renderFiles(){
+  const t = document.getElementById('fileTable');
+  t.innerHTML = "";
+  if(!sdFiles) return;
+  if(sdFiles.length === 0) t.innerHTML = `<tr><td colspan='3'>${T('no_files')}</td></tr>`;
+  sdFiles.forEach(f=>{let sz=(f.size/1024).toFixed(1)+" KB";t.innerHTML+=`<tr><td>${f.name}</td><td>${sz}</td><td><button type='button' class='btn' onclick="window.open('/sd/download?file=/${f.name}')">${T('download')}</button> <button type='button' class='btn' style='background:#ef4444;' onclick="if(confirm('${T('delete_file')}: ${f.name}?')) deleteSD('/sd/clear?file=/${f.name}')">${T('delete')}</button></td></tr>`})
+}
 async function loadFiles(){
   sdListRequest?.abort();
   const request = new AbortController();
   sdListRequest = request;
   const refresh = document.getElementById('btn-sd-refresh');
   refresh.disabled = true;
-  const t = document.getElementById('fileTable');
   const timeout = setTimeout(()=>request.abort(), SD_LIST_TIMEOUT_MS);
   try {
     const response = await fetch('/sd/list', {cache:'no-store', signal:request.signal});
@@ -2693,19 +2700,18 @@ async function loadFiles(){
     const files = await response.json();
     if(!Array.isArray(files)) throw new Error('Invalid SD file list');
     if(sdListRequest !== request) return;
-    t.innerHTML = "";
-    if(files.length === 0) t.innerHTML = `<tr><td colspan='3'>${T('no_files')}</td></tr>`;
-    files.forEach(f=>{let sz=(f.size/1024).toFixed(1)+" KB";t.innerHTML+=`<tr><td>${f.name}</td><td>${sz}</td><td><button type='button' class='btn' onclick="window.open('/sd/download?file=/${f.name}')">${T('download')}</button> <button type='button' class='btn' style='background:#ef4444;' onclick="if(confirm('${T('delete_file')}: ${f.name}?')) deleteSD('/sd/clear?file=/${f.name}')">${T('delete')}</button></td></tr>`})
+    sdFiles = files;
     sdListState = 'ready';
   } catch {
     if(sdListRequest !== request) return;
-    t.innerHTML = "";
+    sdFiles = null;
     sdListState = 'error';
   } finally {
     clearTimeout(timeout);
     if(sdListRequest === request) {
       sdListRequest = null;
       refresh.disabled = false;
+      renderFiles();
       renderSDStatus();
     }
   }
