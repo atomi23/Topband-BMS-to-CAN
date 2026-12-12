@@ -2889,6 +2889,12 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
       if(chartMode === 'power') drawChart(history, hist_ts);
       else drawBarChart(days_in, days_out);
     }
+    if(typeof ResizeObserver !== 'undefined'){
+      new ResizeObserver(()=>{
+        const canvas = ctx.canvas, width = canvas.clientWidth;
+        if(lastChart.history && width > 0 && width !== canvas.width) renderChart();
+      }).observe(ctx.canvas);
+    }
     let lastDataUpdate = null;
     const DATA_TIMEOUT_MS = 5000;
     let dataRequestPending = false;
