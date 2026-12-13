@@ -2490,7 +2490,15 @@ function checkWebPassword(){
 webPw.addEventListener('input', checkWebPassword);
 webPwClear.addEventListener('change', checkWebPassword);
 function updateText(){updateSettingsSave();checkWebPassword();const b=document.getElementById('btnLang');if(b)b.innerText=lang.toUpperCase();const t=TR[lang];for(const k in t){const e=document.getElementById(k);if(e)e.innerHTML=t[k];}const ct=document.getElementById('chartTitle');if(ct)ct.innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderCanAlert();const sf=document.getElementById('safeErr');if(sf)sf.innerText=T('safe_cutoff');const wb=document.getElementById('btn-wipe');if(wb)wb.innerText=T('wipe_sd');const ss=document.getElementById('svc_stat');if(ss&&!svcLast)ss.innerText=T('svc_ready');}
-function toggleLang(){lang=(lang==='de'?'en':'de');updateText();renderSDStatus();renderFiles();if(document.body.hasAttribute('data-stale')) updateDataWarning();}
+function toggleLang(){
+  lang=(lang==='de'?'en':'de');
+  updateText();
+  renderSystemState();
+  renderPacks(lastBms);
+  renderSDStatus();
+  renderFiles();
+  if(document.body.hasAttribute('data-stale')) updateDataWarning();
+}
 function toggleDetails(el){if(!editMode){let det=el.closest('.list-item')?.querySelector('.b-det');if(det)det.style.display=(det.style.display==='none'?'block':'none')}}
 function toggleChartMode(){chartMode=(chartMode==='power')?'energy':'power';document.getElementById('chartTitle').innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderChart();update()}
 function toggleExp(el){let box=document.getElementById('exp_box');if(el.checked){if(confirm(T('confirm_expert'))){document.getElementById('i_easy').checked=false;box.style.display='block'}else{el.checked=false;box.style.display='none'}}else{box.style.display='none'}}
@@ -2902,8 +2910,12 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
       }).observe(ctx.canvas);
     }
     let lastDataUpdate = null;
+    let lastSystemState = null;
     const DATA_TIMEOUT_MS = 5000;
     let dataRequestPending = false;
+    function renderSystemState(){
+      if(lastSystemState !== null) document.getElementById('sysState').innerText = ST_TXT[lang][lastSystemState];
+    }
     function updateDataWarning(){
       document.getElementById('dataWarningTitle').textContent = lang==='de' ? 'Keine Live-Daten' : 'No live data';
       document.getElementById('dataWarningDetail').textContent = lastDataUpdate
@@ -2936,7 +2948,8 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
         if(d.victron.total_power>50) { borderCol='#10b981'; glowClass='glow-chg'; ss.className='pill p-green'; sKey='CHG'; }
         else if(d.victron.total_power<-50) { borderCol='#f59e0b'; glowClass='glow-dis'; ss.className='pill p-orange'; sKey='DIS'; }
         else { ss.className='pill p-blue'; }
-        ss.innerText = ST_TXT[lang][sKey];
+        lastSystemState = sKey;
+        renderSystemState();
         let th = document.getElementById('i_theme').value;
         if(th != "1" && th != "3" && th != "4" && th != "6" && th != "7") { sc.className = "card draggable " + glowClass; } else { sc.className = "card draggable"; }
         if(th != "1" && th != "3" && th != "4" && th != "6" && th != "7") { let sh = document.getElementById('sysHead'); sh.style.borderTop = "4px solid " + borderCol; }
