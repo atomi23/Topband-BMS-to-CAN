@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 
+from playwright.sync_api import expect, sync_playwright
+
 from run_dashboard_offline import chrome, dashboard_html, firmware_data, sources
 
 PROBE = """<script>
@@ -104,6 +106,111 @@ def check(source, build):
     return passed
 
 
+def check_list_keyboard(source, build, browser):
+    text = source.read_text()
+    readings = json.loads(firmware_data(text, build))
+    url = "http://dashboard.test"
+    status = 200
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.add_init_script("""const realInterval = window.setInterval;
+        window.setInterval = (fn, ...args) => fn.name === 'update' ? 0 : realInterval(fn, ...args);""")
+    dashboard = dashboard_html(text)
+
+    def respond(route):
+        if route.request.url == url + "/data":
+            route.fulfill(json=readings, status=status)
+        elif route.request.url == url + "/":
+            route.fulfill(body=dashboard, content_type="text/html")
+        else:
+            route.fulfill(body="")
+
+    page.route(url + "/**", respond)
+
+    def refresh(action):
+        with page.expect_response(url + "/data"):
+            action()
+        page.wait_for_function("!dataRequestPending")
+
+    try:
+        page.goto(url)
+        refresh(page.locator("#btnView").click)
+        row = page.locator("#bms-1")
+        header = row.locator(".list-head-grid")
+        panel = row.locator(".b-det")
+        cells = panel.locator("summary")
+        expect(header).to_contain_text("80%")
+        expect(panel).to_be_hidden()
+        page.locator("#sysCard button").focus()
+        page.keyboard.press("Tab")
+        focused = page.locator(":focus").evaluate("(el) => el.outerHTML.split('>')[0] + '>'")
+        assert header.evaluate("(el) => el === document.activeElement"), (
+            f"Tab from the chart button skipped the online List header; focus landed on {focused}")
+        expect(header).to_have_attribute("type", "button")
+        assert header.get_attribute("aria-controls") == panel.get_attribute("id") not in ("", None)
+        expect(page.locator("#bms-0 button, #bms-0 .b-det")).to_have_count(0)
+
+        def expanded(opened):
+            expect(header).to_have_attribute("aria-expanded", str(opened).lower())
+            if opened:
+                expect(panel).to_be_visible()
+            else:
+                expect(panel).to_be_hidden()
+
+        expanded(False)
+        for key in ("Enter", "Space"):
+            page.keyboard.press(key)
+            expanded(True)
+            page.keyboard.press(key)
+            expanded(False)
+
+        header.click()
+        expanded(True)
+        header.click()
+        expanded(False)
+        page.keyboard.press("Enter")
+        expanded(True)
+        nodes = page.evaluate_handle("() => Array.from(document.querySelectorAll("
+                                     "'#bms-1 .list-head-grid, #bms-1 .b-det, #bms-1 summary'))")
+
+        def stable_refresh(focus):
+            refresh(lambda: page.evaluate("update()"))
+            assert nodes.evaluate("""nodes => nodes.every((node, i) => node ===
+                document.querySelectorAll('#bms-1 .list-head-grid, #bms-1 .b-det, #bms-1 summary')[i])""")
+            expect(focus).to_be_focused()
+            expanded(True)
+
+        stable_refresh(header)
+        readings["bms"][1]["soc"] = 81
+        stable_refresh(header)
+        expect(header).to_contain_text("81%")
+
+        page.keyboard.press("Tab")
+        expect(cells).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(panel.locator("details[open]")).to_have_count(1)
+        readings["bms"][1]["cells"][0] = 3.125
+        stable_refresh(cells)
+        expect(panel.locator("details[open] .c-box").first).to_have_text("3.125")
+        status = 503
+        stable_refresh(cells)
+        expect(page.locator("#dataWarning")).to_be_visible()
+        page.keyboard.press("Space")
+        expect(panel.locator("details[open]")).to_have_count(0)
+        assert not errors, errors
+    except AssertionError as error:
+        print(f"FAIL {source.name} List keyboard disclosure: {error}")
+        return False
+    finally:
+        page.close()
+    print(f"PASS {source.name} List keyboard disclosure")
+    return True
+
+
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="dashboard-pack-stability-") as directory:
-        sys.exit(not all([check(source, pathlib.Path(directory)) for source in sources]))
+    with tempfile.TemporaryDirectory(prefix="dashboard-pack-stability-") as directory, sync_playwright() as playwright:
+        build = pathlib.Path(directory)
+        browser = playwright.chromium.launch(executable_path=chrome, args=["--no-sandbox"])
+        sys.exit(not all([result for source in sources
+                          for result in (check(source, build), check_list_keyboard(source, build, browser))]))
