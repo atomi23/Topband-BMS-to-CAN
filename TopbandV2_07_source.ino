@@ -2390,6 +2390,8 @@ void handleRoot() {
 #dataWarning svg{flex:none;width:20px;height:20px;padding:7px;border-radius:50%;background:rgba(245,158,11,0.2)}
 #dataWarningDetail{display:block;margin-top:3px;font-size:0.85rem;font-variant-numeric:tabular-nums}
 body[data-stale] :is(#mainGrid,#canErr,#sysErr,#safeErr,#v_chg,#v_dis,#v_t_chg,#v_t_dis,#sd_stat,#log){opacity:0.65;filter:saturate(0.45)}
+button.list-head-grid{width:100%;border:0;border-left:5px solid transparent;font:inherit;color:inherit;text-align:left}
+button.list-head-grid:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
 </style></head><body><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px;"><div class="header-txt">%FW_TITLE% Master</div><div id="headClock">--:--:--</div><div><button class="btn" id="editBtn" style="display:none;" onclick="toggleEdit()">Edit</button><button class="btn" onclick="toggleView()" id="btnView">LIST</button><button class="btn" onclick="toggleLang()" id="btnLang">DE</button></div></div>
 <div role="status"><div id="dataWarning" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v4m0 4h.01"/></svg><div><strong id="dataWarningTitle"></strong><span id="dataWarningDetail"></span></div></div></div>
 <div id="canErr" style="border:1px solid #ef4444;color:#ef4444;display:none;margin-bottom:15px;background:rgba(239,68,68,0.1);padding:10px;border-radius:8px;text-align:center">CAN BUS ERROR</div><div id="sysErr" style="border:1px solid #ef4444;color:#ef4444;display:none;margin-bottom:15px;background:rgba(239,68,68,0.1);padding:10px;border-radius:8px;text-align:center"></div><div id="safeErr" style="border:1px solid #f59e0b;color:#f59e0b;display:none;margin-bottom:15px;background:rgba(245,158,11,0.1);padding:10px;border-radius:8px;text-align:center">SAFETY CUTOFF ACTIVE!</div>
@@ -2499,7 +2501,12 @@ function toggleLang(){
   renderFiles();
   if(document.body.hasAttribute('data-stale')) updateDataWarning();
 }
-function toggleDetails(el){if(!editMode){let det=el.closest('.list-item')?.querySelector('.b-det');if(det)det.style.display=(det.style.display==='none'?'block':'none')}}
+function toggleDetails(el){
+  if(editMode) return;
+  const panel = document.getElementById(el.getAttribute('aria-controls'));
+  panel.hidden = !panel.hidden;
+  el.setAttribute('aria-expanded', String(!panel.hidden));
+}
 function toggleChartMode(){chartMode=(chartMode==='power')?'energy':'power';document.getElementById('chartTitle').innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderChart();update()}
 function toggleExp(el){let box=document.getElementById('exp_box');if(el.checked){if(confirm(T('confirm_expert'))){document.getElementById('i_easy').checked=false;box.style.display='block'}else{el.checked=false;box.style.display='none'}}else{box.style.display='none'}}
 function toggleEasy(el){if(el.checked){const exp=document.getElementById('chk_exp');exp.checked=false;toggleExp(exp)}}
@@ -2896,6 +2903,11 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
         }
     }
     const packMarkup = new WeakMap();
+    function setPackMarkup(el, html){
+      if(packMarkup.get(el) === html) return;
+      el.innerHTML = html;
+      packMarkup.set(el, html);
+    }
     let lastBms = null;
     let lastChart = {};
     function renderChart(){
@@ -3045,6 +3057,7 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
       if(!Array.isArray(packs)) return;
       const con = document.getElementById('bmsCon');
       const th = document.getElementById('i_theme').value;
+      const listView = view === 'list';
       packs.forEach((b,i)=>{
          let el = document.getElementById('bms-'+i);
          let bKey='IDLE', pc='p-blue'; let bGlow = 'glow-idle'; let bCol = 'transparent';
@@ -3052,20 +3065,20 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
          else if(b.current>0.5){bKey='CHG'; pc='p-green'; bGlow='glow-chg'; bCol='#10b981';} 
          else if(b.current<-0.5){bKey='DIS'; pc='p-orange'; bGlow='glow-dis'; bCol='#f59e0b';}
          let stTxt = ST_TXT[lang][bKey];
-         let headHTML = '', bodyHTML = '';
+         let headHTML = '', metricsHTML = '', cg = '', tg = '';
          if(!b.online) {
-             if(view==='list') headHTML = `<div class="list-head-grid bms-border" style="border-left: 5px solid ${bCol};"><div><span style="font-weight:bold; opacity:0.7;">#${i}</span></div><div style="font-size:1.2rem; font-weight:bold; color:${bCol}">--</div><div class="stat-row"><span style="opacity:0.7">${T('no_data')}</span></div><div><span class="pill ${pc}">${stTxt}</span></div></div>`;
+             if(listView) headHTML = `<div class="list-head-grid bms-border" style="border-left: 5px solid ${bCol};"><div><span style="font-weight:bold; opacity:0.7;">#${i}</span></div><div style="font-size:1.2rem; font-weight:bold; color:${bCol}">--</div><div class="stat-row"><span style="opacity:0.7">${T('no_data')}</span></div><div><span class="pill ${pc}">${stTxt}</span></div></div>`;
              else headHTML = `<div style="font-weight:bold; display:flex; justify-content:space-between;"><span>${T('bms')} #${i}</span> <span class="pill ${pc}">${stTxt}</span></div><div style="margin-top:5px; font-size:0.9rem; opacity:0.7;">${T('no_data')}</div>`;
          } else {
-             let cg=''; b.cells.forEach(v=>{ cg+=`<div class="c-box ${v==b.min_cell?'c-min':''} ${v==b.max_cell?'c-max':''}">${v.toFixed(3)}</div>`; });
-             let tg=''; b.temps.forEach(t=>{ tg+=`<div class="c-box"><div class="c-lbl">${t.lbl}</div>${t.val.toFixed(1)}&deg;</div>`; });
+             b.cells.forEach(v=>{ cg+=`<div class="c-box ${v==b.min_cell?'c-min':''} ${v==b.max_cell?'c-max':''}">${v.toFixed(3)}</div>`; });
+             b.temps.forEach(t=>{ tg+=`<div class="c-box"><div class="c-lbl">${t.lbl}</div>${t.val.toFixed(1)}&deg;</div>`; });
              let diff = (b.max_cell - b.min_cell).toFixed(3); let pwr = Math.round(b.pack_v * b.current);
-             if(view==='list') {
-                 headHTML = `<div class="list-head-grid bms-border" style="border-left: 5px solid ${bCol};" onclick="toggleDetails(this)"><div><span style="font-weight:bold; opacity:0.7;">#${i}</span></div><div style="font-size:1.2rem; font-weight:bold; color:${bCol}">${b.soc}%</div><div class="stat-row"><span>${b.pack_v.toFixed(2)}V</span> <span>${b.current.toFixed(1)}A</span> <span>${pwr}W</span><span style="opacity:0.7">SOH:${b.soh}%</span> <span style="opacity:0.7">T:${b.avg_temp.toFixed(1)}&deg;</span><span style="opacity:0.7">D:${diff}</span></div><div><span class="pill ${pc}">${stTxt}</span></div></div>`;
+             if(listView) {
+                 headHTML = `<span style="font-weight:bold; opacity:0.7;">#${i}</span><span style="font-size:1.2rem; font-weight:bold; color:${bCol}">${b.soc}%</span><span class="stat-row"><span>${b.pack_v.toFixed(2)}V</span> <span>${b.current.toFixed(1)}A</span> <span>${pwr}W</span><span style="opacity:0.7">SOH:${b.soh}%</span> <span style="opacity:0.7">T:${b.avg_temp.toFixed(1)}&deg;</span><span style="opacity:0.7">D:${diff}</span></span><span><span class="pill ${pc}">${stTxt}</span></span>`;
              } else {
                  headHTML = `<div style="font-weight:bold; display:flex; justify-content:space-between;"><span>${T('bms')} #${i}</span> <span class="pill ${pc}">${stTxt}</span></div><div style="margin-top:5px; font-size:0.9rem;">${b.soc}% | ${b.pack_v.toFixed(2)}V | ${b.current.toFixed(1)}A | ${pwr}W</div>`;
              }
-             bodyHTML = `<div class="b-det" style="${view==='list'?'display:none; padding:10px; border-top:1px solid rgba(255,255,255,0.1);':''}"> <div class="sub-grid" style="margin-bottom:10px;"> <div class="box"><span>${T('diff')}:</span> ${diff} V</div> <div class="box"><span>${T('soh')}:</span> ${b.soh}%</div> </div> <details><summary>${T('cells')}</summary><div class="c-grid">${cg}</div></details> <div class="c-grid">${tg}</div> </div>`;
+             metricsHTML = `<div class="box"><span>${T('diff')}:</span> ${diff} V</div> <div class="box"><span>${T('soh')}:</span> ${b.soh}%</div>`;
          }
          if(!el) {
              let cls = view==='list' ? 'list-item' : 'card draggable '+bGlow; let style = `margin-bottom:10px; ${view!=='list'?'padding:10px; border-top: 5px solid '+bCol+'; border-right: 5px solid '+bCol:''}`;
@@ -3076,18 +3089,24 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
              el.style.padding = view==='list' ? '0' : '10px';
          }
          const hEl = document.getElementById('bms-h-'+i);
-         if(packMarkup.get(hEl) !== headHTML) {
-             hEl.innerHTML = headHTML;
-             packMarkup.set(hEl, headHTML);
+         const panelId = 'bms-details-'+i;
+         if(listView && b.online) {
+             setPackMarkup(hEl, `<button type="button" class="list-head-grid" aria-expanded="false" aria-controls="${panelId}" onclick="toggleDetails(this)"></button>`);
+             const button = hEl.firstElementChild;
+             button.style.borderLeftColor = bCol;
+             setPackMarkup(button, headHTML);
+         } else {
+             setPackMarkup(hEl, headHTML);
          }
          const bEl = document.getElementById('bms-b-'+i);
-         if(packMarkup.get(bEl) !== bodyHTML) {
-             let dtl = bEl.querySelector('details'); let isOpen = dtl ? dtl.hasAttribute('open') : false;
-             let isVis = false; if(view==='list') { let detDiv = bEl.querySelector('.b-det'); if(detDiv && detDiv.style.display!='none') isVis=true; }
-             bEl.innerHTML = bodyHTML;
-             packMarkup.set(bEl, bodyHTML);
-             if(isOpen && bEl.querySelector('details')) bEl.querySelector('details').setAttribute('open','');
-             if(view==='list' && isVis && bEl.querySelector('.b-det')) bEl.querySelector('.b-det').style.display='block';
+         const panelAttrs = listView ? ` id="${panelId}" hidden style="padding:10px; border-top:1px solid rgba(255,255,255,0.1);"` : '';
+         setPackMarkup(bEl, b.online ? `<div class="b-det"${panelAttrs}><div class="sub-grid" style="margin-bottom:10px;"></div><details><summary></summary><div class="c-grid"></div></details><div class="c-grid"></div></div>` : '');
+         if(b.online) {
+             const [metrics, details, temps] = bEl.firstElementChild.children;
+             setPackMarkup(metrics, metricsHTML);
+             setPackMarkup(details.firstElementChild, T('cells'));
+             setPackMarkup(details.lastElementChild, cg);
+             setPackMarkup(temps, tg);
          }
       });
       for(const el of [...con.children]) {
