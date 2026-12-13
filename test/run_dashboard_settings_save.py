@@ -25,7 +25,9 @@ addEventListener('DOMContentLoaded', async () => {
   const form = save.form;
   document.getElementById('l-set').parentElement.open = true;
   const submissions = [];
-  const snapshots = {};
+  const snapshots = {locked: {}};
+  const settingNames = [...form.elements].filter(control => control.name).map(control => control.name);
+  snapshots.settingNames = settingNames;
   document.addEventListener('submit', e => {
     if (e.target !== form || e.defaultPrevented) return;
     e.preventDefault();  // Capture the real form submission without leaving the test page.
@@ -37,6 +39,8 @@ addEventListener('DOMContentLoaded', async () => {
     if (submitForm) form.requestSubmit();
     else save.click();
     snapshots[stage] = {disabled: save.disabled, submissions: submissions.slice(before)};
+    snapshots.locked[stage] = [...form.elements]
+        .filter(control => control.name && control.matches(':disabled')).map(control => control.name);
   }
   const ok = data => Promise.resolve({ok: true, json: async () => data});
   const unavailable = {ok: false, status: 503};
@@ -106,8 +110,8 @@ def check(source, build):
     text = source.read_text()
     snapshots = browser_probe(build / "settings.html", dashboard_html(text),
                               firmware_data(text, build), PROBE)
-    expected = {stage: {"disabled": True, "submissions": []} for stage in
-                ("initial", "pending", "programmatic", "failed", "missing_config", "empty_config")}
+    early_stages = ("initial", "pending", "programmatic", "failed", "missing_config", "empty_config")
+    expected = {stage: {"disabled": True, "submissions": []} for stage in early_stages}
     for stage, count in (("maintenance_save", "5"), ("loaded", "5"),
                          ("later_failure", "4"), ("recovered_with_edit", "4")):
         expected[stage] = {
@@ -123,9 +127,15 @@ def check(source, build):
     }
     failures = [f"{stage}: expected {state}, got {snapshots.get(stage)}"
                 for stage, state in expected.items() if snapshots.get(stage) != state]
+    sd_locked = [] if json.loads(firmware_data(text, build))["sd_supported"] else ["sd_en", "spy"]
+    for stage, locked in snapshots["locked"].items():
+        want = snapshots["settingNames"] if stage in early_stages else sd_locked
+        if locked != want:
+            failures.append(f"{stage}: expected locked settings {want}, got {locked}")
     if failures:
         print(f"FAIL {source.name}: " + "; ".join(failures))
         return False
+    print(f"PASS {source.name}: keeps all {len(snapshots['settingNames'])} settings read-only until the first valid configuration")
     print(f"PASS {source.name}: blocks early saves, submits loaded values, preserves edits across poll failures")
     print(f"PASS {source.name}: submits settings with fractional BMS currents {snapshots['currentPrecision']}")
     print(f"PASS {source.name}: saves a 50.45 V maintenance target and switches Easy/Expert exclusively")
