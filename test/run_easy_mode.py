@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[1]
-sources = [pathlib.Path(path) for path in sys.argv[1:]] or sorted(root.glob("TopbandV2_07_*.ino"))
+sources = [pathlib.Path(path) for path in sys.argv[1:]] or sorted(root.glob("TopbandV2_08_*.ino"))
 
 
 def extract_sketch(source):
