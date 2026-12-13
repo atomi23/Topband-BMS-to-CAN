@@ -226,6 +226,21 @@ function capture() {
     power: document.getElementById('t-pwr').innerText,
   };
 }
+function captureLanguage() {
+  const pack = document.getElementById('bms-1');
+  return {
+    ...capture(),
+    polls,
+    lastUpdate: Number(lastDataUpdate),
+    title: document.getElementById('dataWarningTitle').textContent,
+    systemBadge: document.getElementById('sysState').textContent,
+    packBadge: pack.querySelector('.pill').textContent,
+    cellLabel: pack.querySelector('summary').textContent,
+    readings: pack.querySelector('.stat-row').innerText,
+    expanded: getComputedStyle(pack.querySelector('.b-det')).display !== 'none',
+    cellsOpen: pack.querySelector('details').open,
+  };
+}
 window.fetch = url => {
   if (url !== '/data') return Promise.resolve({ok: true, text: () => Promise.resolve('')});
   const poll = polls++;
@@ -242,8 +257,18 @@ window.fetch = url => {
       setTimeout(() => {
         states.staleGrid = capture();
         document.getElementById('btnView').click();
-        setTimeout(() => {
+        setTimeout(async () => {
           states.staleList = capture();
+          document.querySelector('#bms-1 .list-head-grid').click();
+          document.querySelector('#bms-1 summary').click();
+          const language = document.getElementById('btnLang');
+          states.staleGerman = captureLanguage();
+          language.click();
+          await new Promise(resolve => setTimeout(resolve, 0));
+          states.staleEnglish = captureLanguage();
+          language.click();
+          await new Promise(resolve => setTimeout(resolve, 0));
+          states.staleGermanAgain = captureLanguage();
           document.getElementById('btnView').click();
           setTimeout(() => {
             states.staleBackToGrid = capture();
@@ -464,6 +489,35 @@ def stale_toggle_failures(probe):
     return failures
 
 
+def stale_language_failures(probe):
+    states = probe["states"]
+    failures = []
+    baseline = states.get("staleGerman")
+    if baseline is None:
+        return ["stale language: missing initial German snapshot"]
+    for phase, badge, cells, offline, warning in (
+        ("staleGerman", "LADEN", "Zellen", "Keine Daten", "Keine Live-Daten"),
+        ("staleEnglish", "CHARGING", "Cells", "No data", "No live data"),
+        ("staleGermanAgain", "LADEN", "Zellen", "Keine Daten", "Keine Live-Daten"),
+    ):
+        state = states.get(phase)
+        if state is None:
+            failures.append(f"{phase}: missing language snapshot")
+            continue
+        labels = (state["systemBadge"], state["packBadge"], state["cellLabel"])
+        if labels != (badge, badge, cells) or offline not in state["cards"][0]:
+            failures.append(f'{phase}: wrong cached labels: {labels!r}, {state["cards"][0]!r}')
+        if not (state["warning"] and state["dimmed"] and state["title"] == warning
+                and state["detail"].partition(": ")[2] == baseline["detail"].partition(": ")[2]):
+            failures.append(f"{phase}: expected translated stale warning with unchanged displayed timestamp")
+        if not (state["expanded"] and state["cellsOpen"]):
+            failures.append(f"{phase}: pack or cells collapsed on language switch")
+        for key in ("polls", "lastUpdate", "power", "readings"):
+            if state[key] != baseline[key]:
+                failures.append(f'{phase}: language switch changed {key}: {baseline[key]!r} to {state[key]!r}')
+    return failures
+
+
 def chart_toggle_failures(probe):
     failures = [f"chart toggle script error: {error}" for error in probe["errors"]]
     states = probe["states"]
@@ -527,7 +581,9 @@ def check(source, build):
     can_readings = '{"normal": ' + data + ', "fault": ' + fault + '}'
     failures.extend(can_fault_failures(browser_probe(page, html, can_readings, CAN_FAULT_PROBE, 11000)))
     failures.extend(hung_failures(browser_probe(page, html, data, HUNG_PROBE, 20000)))
-    failures.extend(stale_toggle_failures(browser_probe(page, html, data, STALE_TOGGLE_PROBE, 13000)))
+    stale_toggle = browser_probe(page, html, data, STALE_TOGGLE_PROBE, 13000)
+    failures.extend(stale_toggle_failures(stale_toggle))
+    failures.extend(stale_language_failures(stale_toggle))
     failures.extend(chart_toggle_failures(browser_probe(page, html, data, CHART_TOGGLE_PROBE, 7500)))
     if failures:
         print(f"FAIL {source.name}: " + "; ".join(failures))
@@ -537,6 +593,7 @@ def check(source, build):
     print(f"PASS {source.name}: CAN fault detail survives DE/EN switches while stale, then recovers with and without a fault")
     print(f"PASS {source.name}: stalled /data keeps one request in flight, times out to the stale warning, recovers")
     print(f"PASS {source.name}: Grid/List toggle while stale keeps cached pack cards and stale banner, then recovers")
+    print(f"PASS {source.name}: DE/EN switches translate cached badges and pack labels without a poll or losing expanded details")
     print(f"PASS {source.name}: 48h / 7D toggle while stale redraws cached series without changing the warning or timestamp, then recovers")
     return True
 
