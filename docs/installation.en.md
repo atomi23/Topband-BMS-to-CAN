@@ -4,30 +4,30 @@
 
 [← Documentation overview](../README.en.md)
 
-On this page: [Downloads](#downloads) · [Configure the code](#configure-the-code) · [Arduino IDE settings](#arduino-ide-settings) · [First start](#first-start) · [What's new in V2.08](#whats-new-in-v208)
+On this page: [Downloads](#downloads) · [Configure the code](#configure-the-code) · [Arduino IDE settings](#arduino-ide-settings) · [First start](#first-start) · [What's new in V2.09](#whats-new-in-v209)
 
 ## Downloads
 
 Flash or compile a ready-made profile, or select your board and mode in the source sketch.
 
-Current release: **[v2.08](https://github.com/atomi23/Topband-BMS-to-CAN/releases/tag/v2.08)**
+Current release: **[v2.09](https://github.com/atomi23/Topband-BMS-to-CAN/releases/tag/v2.09)**
 
 | File | Purpose |
 |---|---|
-| `TopbandV2_08_source.ino` | Canonical source (choose a board at the top) |
-| `TopbandV2_08_profile_LilyGo_TCAN485_WLAN.ino` | Preconfigured LilyGo profile |
-| `TopbandV2_08_profile_WaveshareS3_Minimal_WLAN.ino` | Preconfigured Waveshare S3 profile |
-| `TopbandV2_08_profile_M5Stack_COMMU_WLAN.ino` | M5Stack + COMMU profile (libraries: M5Unified, mcp_can) |
-| `TopbandV2_08_LilyGo_TCAN485_WLAN_merged.bin` | Web flasher (offset `0x0`) |
-| `TopbandV2_08_M5Stack_COMMU_WLAN_merged.bin` | Web flasher (offset `0x0`) |
-| `TopbandV2_08_WaveshareS3_Minimal_WLAN_merged.bin` | Web flasher (offset `0x0`, 8 MB flash) |
+| `TopbandV2_09_source.ino` | Canonical source (choose a board at the top) |
+| `TopbandV2_09_profile_LilyGo_TCAN485_WLAN.ino` | Preconfigured LilyGo profile |
+| `TopbandV2_09_profile_WaveshareS3_Minimal_WLAN.ino` | Preconfigured Waveshare S3 profile |
+| `TopbandV2_09_profile_M5Stack_COMMU_WLAN.ino` | M5Stack + COMMU profile (libraries: M5Unified, mcp_can) |
+| `TopbandV2_09_LilyGo_TCAN485_WLAN_merged.bin` | Web flasher (offset `0x0`) |
+| `TopbandV2_09_M5Stack_COMMU_WLAN_merged.bin` | Web flasher (offset `0x0`) |
+| `TopbandV2_09_WaveshareS3_Minimal_WLAN_merged.bin` | Web flasher (offset `0x0`, 8 MB flash) |
 | `SHA256SUMS.txt` | SHA-256 checksums for the release files |
 
 Use [web.esphome.io](https://web.esphome.io/) or [Adafruit WebSerial ESPTool](https://adafruit.github.io/Adafruit_WebSerial_ESPTool/) and select the **merged.bin** file from the release.
 
 ## Configure the code
 
-Open `TopbandV2_08_source.ino` (or a ready `TopbandV2_08_profile_*.ino`) in Arduino IDE. At the top, select exactly one board and mode:
+Open `TopbandV2_09_source.ino` (or a ready `TopbandV2_09_profile_*.ino`) in Arduino IDE. At the top, select exactly one board and mode:
 
 ```cpp
 // 1. HARDWARE (Select ONE)
@@ -73,10 +73,10 @@ See [Hardware and wiring](hardware.en.md#where-to-buy) for buying links.
 
 Next: [Web interface and settings](webinterface.en.md) or [MQTT and Home Assistant](mqtt.en.md).
 
-## What's new in V2.08
+## What's new in V2.09
 
-- Switching between German and English during a data outage translates cached system and pack status labels immediately without triggering a new `/data` request.
-- Online List-view pack headers are native keyboard-accessible disclosure buttons so pack details and cell voltages can be toggled via keyboard while preserving focus and expansion across refreshes.
-- Settings controls remain disabled until the stored configuration has loaded from the first `/data` response so early edits cannot be silently overwritten.
+- BMS Service actions (Read, Set time, Apply AutoCfg) stay disabled until a pack is loaded and selected, preventing accidental requests to pack 0.
+- Switching between German and English during a `/data` outage immediately redraws the cached 7-day energy chart so the "HEUTE"/"TODAY" label updates without an extra fetch.
+- If the automatic diagnostic readback after setting the BMS clock fails, the clock-write confirmation, target pack, and write payload stay visible in the status panel.
 
-[Release notes (German)](../RELEASE_NOTES_V2_08.md)
+[Release notes (German)](../RELEASE_NOTES_V2_09.md)
