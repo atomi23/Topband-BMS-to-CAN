@@ -2419,7 +2419,7 @@ button.list-head-grid:focus-visible{outline:2px solid currentColor;outline-offse
 <label style="grid-column:1/-1;"><label class="check-lbl"><input type="checkbox" name="exp" id="chk_exp" onclick="toggleExp(this)"> <span id="l-exp">Enable Expert Mode</span></label></label><div id="exp_box" style="display:none;border:1px solid #f59e0b;padding:10px;border-radius:5px;background:rgba(245,158,11,0.1);margin-top:10px;"><div style="color:#f59e0b;font-size:0.8rem;">CURRENT LIMITS:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><label>Charge (A)</label><input type="number" step="0.01" name="chg" id="i_chg"><label>Discharge (A)</label><input type="number" step="0.01" name="dis" id="i_dis"><label>Charge (V)</label><input type="number" step="0.01" name="cvl" id="i_cvl"></div><div style="color:#ef4444;font-size:0.8rem;margin-top:10px;">THERMOSTAT CUTOFF (&deg;C):</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><div><label>Chg Min</label><input type="number" step="0.1" name="t_c_min" id="i_tcmin"></div><div><label>Chg Max</label><input type="number" step="0.1" name="t_c_max" id="i_tcmax"></div><div><label>Dis Min</label><input type="number" step="0.1" name="t_d_min" id="i_tdmin"></div><div><label>Dis Max</label><input type="number" step="0.1" name="t_d_max" id="i_tdmax"></div><div style="grid-column:1/-1;"><label>Logic</label><select name="t_mode" id="i_tmode"><option value="0">MAX SAFETY</option><option value="1">AVERAGE</option></select></div></div><div style="color:#ef4444;font-size:0.8rem;margin-top:10px;">SAFETY CUTOFF:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><div><label>Max Pack (V)</label><input type="number" step="0.01" name="s_vol" id="i_svol"></div><div><label>Max Cell (V)</label><input type="number" step="0.001" name="s_cel" id="i_scel"></div><div style="grid-column:1/-1;"><label>Max Cell Drift (V)</label><input type="number" step="0.01" name="s_drift" id="i_sdrift"></div></div></div></fieldset><button type="submit" class="btn" style="grid-column:1/-1;background:#10b981;margin-top:10px;" id="l-save" disabled>Warte auf Einstellungen …</button></form><div class="help-sec" style="font-size:0.8rem;color:#aaa;margin-top:10px;"><b id="l-led">Status LED:</b> BLUE (Boot) | GREEN (WiFi) | RED (AP Mode)</div><div class="help-sec" style="font-size:0.78rem;color:#94a3b8;margin-top:6px;"><span id="l-thx">THX an</span> <a href="https://github.com/linedot/topband-bms" target="_blank" rel="noopener" style="color:#60a5fa;">linedot/topband-bms</a></div><div id="log" style="font-family:monospace;font-size:0.7rem;height:100px;overflow-y:scroll;background:rgba(0,0,0,0.3);padding:5px;margin-top:10px;"></div></details>
 <details class="card" style="margin-top:20px;"><summary id="l-svc">BMS Service / Diagnose</summary><div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px;"><div><label class="field-lbl" id="l-svc-bms">BMS ID</label><select id="svc_bms" onchange="svcSyncActions()"></select></div><div><label class="field-lbl" id="l-svc-cellbuf">Buffer Cell (mV)</label><input type="number" id="svc_buf_cell_mv" value="20" step="1"></div><div><label class="field-lbl" id="l-svc-packbuf">Buffer Pack (V)</label><input type="number" id="svc_buf_pack_v" value="0.3" step="0.01"></div><div><label class="field-lbl" id="l-svc-tempbuf">Buffer Temp (C)</label><input type="number" id="svc_buf_temp_c" value="2" step="0.1"></div><div><label class="field-lbl" id="l-svc-currbuf">Buffer Current (%)</label><input type="number" id="svc_buf_curr_pct" value="10" step="1"></div><div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;"><button type="button" class="btn" id="l-svc-read" disabled onclick="svcRead()">Read</button><button type="button" class="btn" id="l-svc-settime" disabled onclick="svcSetTime()">Set Time</button><button type="button" class="btn" id="l-svc-apply" disabled onclick="svcApplyAuto()">Apply AutoCfg</button></div></div><div id="svc_stat" style="margin-top:10px;font-size:0.85rem;color:#94a3b8;">Ready</div><pre id="svc_out" style="margin-top:10px;background:rgba(0,0,0,0.3);padding:10px;border-radius:8px;max-height:320px;overflow:auto;font-size:0.75rem;"></pre></details>
 <script>
-let view='grid';let lang='de';let chartMode='power';let initDone=false;let editMode=false;let svcLast=null;let setupWizardShown=false;let svcUiInit=false;const ctx=document.getElementById('chart').getContext('2d');
+let view='grid';let lang='de';let chartMode='power';let initDone=false;let editMode=false;let svcStatus=null;let setupWizardShown=false;let svcUiInit=false;const ctx=document.getElementById('chart').getContext('2d');
 const TR={
 de:{
 'l-mq-pass-clear':'Gespeichertes MQTT-Passwort löschen',
@@ -2494,7 +2494,7 @@ function checkWebPassword(){
 }
 webPw.addEventListener('input', checkWebPassword);
 webPwClear.addEventListener('change', checkWebPassword);
-function updateText(){updateSettingsSave();checkWebPassword();const b=document.getElementById('btnLang');if(b)b.innerText=lang.toUpperCase();const t=TR[lang];for(const k in t){const e=document.getElementById(k);if(e)e.innerHTML=t[k];}const ct=document.getElementById('chartTitle');if(ct)ct.innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderCanAlert();const sf=document.getElementById('safeErr');if(sf)sf.innerText=T('safe_cutoff');const wb=document.getElementById('btn-wipe');if(wb)wb.innerText=T('wipe_sd');const ss=document.getElementById('svc_stat');if(ss&&!svcLast)ss.innerText=T('svc_ready');}
+function updateText(){updateSettingsSave();checkWebPassword();const b=document.getElementById('btnLang');if(b)b.innerText=lang.toUpperCase();const t=TR[lang];for(const k in t){const e=document.getElementById(k);if(e)e.innerHTML=t[k];}const ct=document.getElementById('chartTitle');if(ct)ct.innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderCanAlert();const sf=document.getElementById('safeErr');if(sf)sf.innerText=T('safe_cutoff');const wb=document.getElementById('btn-wipe');if(wb)wb.innerText=T('wipe_sd');renderSvcStatus();}
 function toggleLang(){
   lang=(lang==='de'?'en':'de');
   updateText();
@@ -2748,9 +2748,64 @@ function svcSyncActions(){
 function svcBufQS(){const c=document.getElementById('svc_buf_cell_mv')?.value||'20';const p=document.getElementById('svc_buf_pack_v')?.value||'0.3';const t=document.getElementById('svc_buf_temp_c')?.value||'2';const k=document.getElementById('svc_buf_curr_pct')?.value||'10';return `buf_cell_mv=${encodeURIComponent(c)}&buf_pack_v=${encodeURIComponent(p)}&buf_temp_c=${encodeURIComponent(t)}&buf_curr_pct=${encodeURIComponent(k)}`}
 function svcSyncOptions(cnt){const el=document.getElementById('svc_bms');if(!el||!Number.isFinite(cnt)||cnt<1||el.options.length===cnt)return;const cur=el.value;el.innerHTML='';for(let i=0;i<cnt;i++){const o=document.createElement('option');o.value=String(i);o.textContent='BMS '+i;el.appendChild(o)}if(cur!==''&&parseInt(cur,10)<cnt)el.value=cur;svcSyncActions()}
 let svcSeq=0;
-function svcShow(msg,obj){const s=document.getElementById('svc_stat');if(s)s.textContent=msg;const o=document.getElementById('svc_out');if(o)o.textContent=obj?JSON.stringify(obj,null,2):''}
-async function svcRead(id=svcGetId(),seq){if(id===null)return;if(seq===undefined)seq=++svcSeq;if(seq!==svcSeq)return;svcShow(T('svc_reading'));try{const r=await fetch(`/svc/bms?id=${id}&${svcBufQS()}`);const d=await r.json();if(seq!==svcSeq)return;svcLast=d;svcShow(d.ok?T('svc_read_ok'):T('svc_read_fail'),d)}catch(e){if(seq!==svcSeq)return;svcShow(T('svc_read_fail')+': '+e.message)}}
-async function svcSetTime(){const id=svcGetId();if(id===null)return;const seq=++svcSeq;svcShow(T('svc_set'));try{const r=await fetch(`/svc/bms/time/set?id=${id}`);const d=await r.json();if(seq!==svcSeq)return;svcShow(d.ok?T('svc_set_ok'):T('svc_set_fail'),d);if(d.ok)await svcRead(id,seq)}catch(e){if(seq!==svcSeq)return;svcShow(T('svc_set_fail')+': '+e.message)}}
+function renderSvcStatus(){
+  const s=document.getElementById('svc_stat');
+  if(s)s.textContent=typeof svcStatus==='function'?svcStatus():svcStatus??T('svc_ready');
+}
+function svcShow(msg,obj){
+  svcStatus=msg;
+  renderSvcStatus();
+  const o=document.getElementById('svc_out');
+  if(o)o.textContent=obj?JSON.stringify(obj,null,2):'';
+}
+async function svcRead(id=svcGetId(),seq,clockWrite=null){
+  if(id===null)return;
+  if(seq===undefined)seq=++svcSeq;
+  if(seq!==svcSeq)return;
+  const show=(key,readback,error)=>{
+    const status=()=>T(key)+(error?': '+error:'');
+    if(clockWrite&&key!=='svc_read_ok'){
+      svcShow(()=>`${T('svc_set_ok')} (BMS ${id}) — ${status()}`,{clock_write:clockWrite,readback});
+    }else{
+      svcShow(status,readback);
+    }
+  };
+  show('svc_reading');
+  try{
+    const r=await fetch(`/svc/bms?id=${id}&${svcBufQS()}`);
+    if(seq!==svcSeq)return;
+    if(!r.ok){
+      const err=`HTTP ${r.status}`;
+      const d=await r.json().catch(()=>null);
+      if(seq!==svcSeq)return;
+      show('svc_read_fail',{...d,ok:false,http_status:r.status,err:d?.err||err},err);
+      return;
+    }
+    const d=await r.json();
+    if(seq!==svcSeq)return;
+    show(d.ok?'svc_read_ok':'svc_read_fail',d);
+  }catch(e){
+    if(seq!==svcSeq)return;
+    show('svc_read_fail',clockWrite?{ok:false,err:e.message}:undefined,e.message);
+  }
+}
+async function svcSetTime(){
+  const id=svcGetId();
+  if(id===null)return;
+  const seq=++svcSeq;
+  svcShow(T('svc_set'));
+  let d;
+  try{
+    const r=await fetch(`/svc/bms/time/set?id=${id}`);
+    d=await r.json();
+    if(seq!==svcSeq)return;
+    if(!d.ok){svcShow(T('svc_set_fail'),d);return}
+  }catch(e){
+    if(seq===svcSeq)svcShow(T('svc_set_fail')+': '+e.message);
+    return;
+  }
+  await svcRead(id,seq,d);
+}
 async function svcApplyAuto(){const id=svcGetId();if(id===null)return;const seq=++svcSeq;svcShow(T('svc_apply'));try{const r=await fetch(`/svc/autocfg/apply?id=${id}&${svcBufQS()}`);const d=await r.json();if(d.ok&&d.applied){document.getElementById('i_easy').checked=false;document.getElementById('chk_exp').checked=true;document.getElementById('exp_box').style.display='block';if(d.applied.s_vol!==undefined)document.getElementById('i_svol').value=d.applied.s_vol;if(d.applied.s_cel!==undefined)document.getElementById('i_scel').value=d.applied.s_cel;if(d.applied.t_c_min!==undefined)document.getElementById('i_tcmin').value=d.applied.t_c_min;if(d.applied.t_c_max!==undefined)document.getElementById('i_tcmax').value=d.applied.t_c_max;if(d.applied.t_d_min!==undefined)document.getElementById('i_tdmin').value=d.applied.t_d_min;if(d.applied.t_d_max!==undefined)document.getElementById('i_tdmax').value=d.applied.t_d_max;if(d.applied.chg!==undefined)document.getElementById('i_chg').value=d.applied.chg;if(d.applied.dis!==undefined)document.getElementById('i_dis').value=d.applied.dis;if(d.applied.cvl!==undefined)document.getElementById('i_cvl').value=d.applied.cvl;}if(seq===svcSeq)svcShow(d.ok?T('svc_apply_ok'):T('svc_apply_fail'),d)}catch(e){if(seq===svcSeq)svcShow(T('svc_apply_fail')+': '+e.message)}}
 async function haDiscoverySend(){
   svcShow(T('svc_reading'));

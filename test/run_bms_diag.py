@@ -114,7 +114,7 @@ def check_browser(browser, html, dashboard, responses, screenshot):
         page.close()
 
 
-def check_set_time_browser(browser, html, dashboard, diag_ok_body, blank_pack_screenshot):
+def check_set_time_browser(browser, html, dashboard, diag_ok_body, diag_fail_body, blank_pack_screenshot):
     page = browser.new_page(viewport={"width": 1280, "height": 900})
     diag_by_id = {
         "0": diag_ok_body,
@@ -123,6 +123,8 @@ def check_set_time_browser(browser, html, dashboard, diag_ok_body, blank_pack_sc
     requests = []
     pending_time_routes = []
     pending_apply_routes = []
+    pending_read_routes = []
+    defer_read = False
     data_available = False
     time_ok = json.dumps({"ok": True, "id": 0, "set": {
         "year": 2026, "month": 12, "day": 12, "hour": 9, "minute": 30, "second": 0,
@@ -154,7 +156,10 @@ def check_set_time_browser(browser, html, dashboard, diag_ok_body, blank_pack_sc
         elif url.path == "/svc/bms":
             pack_id = parse_qs(url.query).get("id", [""])[0]
             requests.append((url.path, pack_id))
-            request.fulfill(content_type="application/json", body=diag_by_id[pack_id])
+            if defer_read:
+                pending_read_routes.append(request)
+            else:
+                request.fulfill(content_type="application/json", body=diag_by_id[pack_id])
         else:
             request.fulfill(status=404)
 
@@ -287,6 +292,81 @@ def check_set_time_browser(browser, html, dashboard, diag_ok_body, blank_pack_sc
         print(f"{'PASS' if ok else 'FAIL'} Chrome apply superseded by Read 1: cvl={page.locator('#i_cvl').input_value()}, out.id={out.get('id')}")
         passed &= ok
 
+        # 6. Acknowledged Set Time on pack 1 survives a failed readback.
+        defer_read = True
+        clock_write = {**json.loads(time_ok), "id": 1}
+        diag_failure = {**json.loads(diag_fail_body), "id": 1}
+        for failure, language, ack, read_failed in (
+            ("diagnostic", "DE", "BMS-Uhr aktualisiert (BMS 1)", "Service-Lesen fehlgeschlagen"),
+            ("HTTP", "EN", "BMS time updated (BMS 1)", "Service read failed"),
+            ("network", "EN", "BMS time updated (BMS 1)", "Service read failed"),
+        ):
+            if page.locator("#btnLang").inner_text() != language:
+                page.locator("#btnLang").click()
+            requests.clear()
+            page.locator("#svc_bms").select_option("1")
+            page.locator("#l-svc-settime").click()
+            pending = wait_pending_time()
+            page.locator("#svc_bms").select_option("0")
+            pending.fulfill(status=200, content_type="application/json", body=json.dumps(clock_write))
+            readback = wait_pending(pending_read_routes, "/svc/bms")
+            interim = page.locator("#svc_stat").inner_text()
+            if failure == "diagnostic":
+                readback.fulfill(content_type="application/json", body=json.dumps(diag_failure))
+            elif failure == "HTTP":
+                readback.fulfill(status=503, body="")
+            else:
+                readback.abort()
+            page.wait_for_function(
+                "(text) => document.getElementById('svc_stat').textContent.includes(text)", arg=read_failed
+            )
+            status = page.locator("#svc_stat").inner_text()
+            out = json.loads(page.locator("#svc_out").inner_text() or "{}")
+            diag = out.get("readback", {})
+            ok = (
+                requests == [("/svc/bms/time/set", "1"), ("/svc/bms", "1")]
+                and ack in interim and ack in status
+                and out.get("clock_write") == clock_write and diag.get("ok") is False
+            )
+            if failure == "diagnostic":
+                ok &= diag == diag_failure
+            elif failure == "HTTP":
+                ok &= diag.get("http_status") == 503
+            else:
+                ok &= bool(diag.get("err"))
+            print(
+                f"{'PASS' if ok else 'FAIL'} Chrome set-time {failure} readback [{language}]: "
+                f"requests={requests}, status={status!r}, details={list(out)}"
+            )
+            passed &= ok
+
+        page.locator("#btnLang").click()
+        status = page.locator("#svc_stat").inner_text()
+        ok = "BMS-Uhr aktualisiert (BMS 1)" in status and "Service-Lesen fehlgeschlagen" in status
+        print(f"{'PASS' if ok else 'FAIL'} Chrome set-time readback language switch: status={status!r}")
+        passed &= ok
+
+        # 7. A late failed readback must not replace a newer standalone read.
+        requests.clear()
+        page.locator("#svc_bms").select_option("1")
+        page.locator("#l-svc-settime").click()
+        wait_pending_time().fulfill(content_type="application/json", body=json.dumps(clock_write))
+        readback = wait_pending(pending_read_routes, "/svc/bms")
+        defer_read = False
+        page.locator("#svc_bms").select_option("0")
+        page.locator("#l-svc-read").click()
+        page.wait_for_function("document.getElementById('svc_stat').textContent === 'Service-Daten geladen'")
+        readback.fulfill(content_type="application/json", body=json.dumps(diag_failure))
+        page.wait_for_timeout(150)
+        status = page.locator("#svc_stat").inner_text()
+        out = json.loads(page.locator("#svc_out").inner_text())
+        ok = (
+            requests == [("/svc/bms/time/set", "1"), ("/svc/bms", "1"), ("/svc/bms", "0")]
+            and status == "Service-Daten geladen" and out == json.loads(diag_ok_body)
+        )
+        print(f"{'PASS' if ok else 'FAIL'} Chrome set-time readback superseded by Read 0: requests={requests}, status={status!r}")
+        passed &= ok
+
         return passed
     finally:
         page.close()
@@ -323,7 +403,7 @@ def main():
             dashboard = firmware_data(text, build)
             passed &= check_browser(browser, html, dashboard, responses, args.screenshot)
             passed &= check_set_time_browser(browser, html, dashboard, responses["all succeed"],
-                                             args.blank_pack_screenshot)
+                                             responses["all fail"], args.blank_pack_screenshot)
         browser.close()
     return not passed
 
