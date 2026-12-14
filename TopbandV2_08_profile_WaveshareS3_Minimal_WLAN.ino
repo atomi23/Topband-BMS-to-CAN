@@ -2498,6 +2498,7 @@ function updateText(){updateSettingsSave();checkWebPassword();const b=document.g
 function toggleLang(){
   lang=(lang==='de'?'en':'de');
   updateText();
+  if(chartMode==='energy') renderChart();
   renderSystemState();
   renderPacks(lastBms);
   renderSDStatus();
