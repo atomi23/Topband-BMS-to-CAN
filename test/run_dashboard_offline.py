@@ -306,9 +306,14 @@ const states = {};
 const errors = [];
 let phase = 'live';
 let axis = '';
+let today = '';
+let requests = 0;
 const fillText = CanvasRenderingContext2D.prototype.fillText;
 CanvasRenderingContext2D.prototype.fillText = function (label) {
-  if (this.canvas.id === 'chart' && String(label).endsWith(' kWh')) axis = label;
+  if (this.canvas.id === 'chart') {
+    if (String(label).endsWith(' kWh')) axis = label;
+    if (label === 'HEUTE' || label === 'TODAY') today = label;
+  }
   return fillText.apply(this, arguments);
 };
 addEventListener('error', e => errors.push(String(e.message)));
@@ -320,10 +325,13 @@ function capture() {
     detail: document.getElementById('dataWarningDetail').textContent,
     lastSuccess: Number(lastDataUpdate),
     axis,
+    today,
+    requests,
   };
 }
 window.fetch = url => {
   if (url !== '/data') return Promise.resolve({ok: true, text: () => Promise.resolve('')});
+  requests++;
   if (phase === 'outage') return Promise.resolve({ok: false, status: 503});
   const data = structuredClone(readings);
   if (phase === 'recovery') data.days_in[0] = 5;
@@ -339,6 +347,12 @@ setTimeout(() => {
     states.outage = {...capture(), samePower: canvas.toDataURL() === power};
     toggle.click();
     states.energy = {...capture(), samePower: canvas.toDataURL() === power};
+    const readBars = () => canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height - 20).data;
+    const cachedBars = readBars();
+    for (const key of ['energyEnglish', 'energyGerman']) {
+      document.getElementById('btnLang').click();
+      states[key] = {...capture(), sameBars: readBars().every((value, i) => value === cachedBars[i])};
+    }
     setTimeout(() => {
       axis = '';
       toggle.click();
@@ -521,7 +535,7 @@ def stale_language_failures(probe):
 def chart_toggle_failures(probe):
     failures = [f"chart toggle script error: {error}" for error in probe["errors"]]
     states = probe["states"]
-    if set(states) != {"live", "outage", "energy", "power", "recovered"}:
+    if set(states) != {"live", "outage", "energy", "energyEnglish", "energyGerman", "power", "recovered"}:
         return failures + [f"chart toggle: missing states, captured {sorted(states)}"]
     live, outage, energy, power, recovered = (states[key] for key in ("live", "outage", "energy", "power", "recovered"))
     if not (live["title"] == "LEISTUNG (48h)" and live["drawn"] and not live["warning"]):
@@ -532,6 +546,17 @@ def chart_toggle_failures(probe):
         failures.append(f"chart outage: expected the last power chart and stale warning, got {outage}")
     if not (energy["title"] == "ENERGIE (7 Tage)" and energy["axis"] == "2.8 kWh" and not energy["samePower"]):
         failures.append(f"chart outage toggle: expected cached energy bars instead of the power trace, got {energy}")
+    if energy["today"] != "HEUTE":
+        failures.append(f"chart outage toggle: expected German canvas label HEUTE, got {energy['today']!r}")
+    for key, title, today, detail_prefix in (
+            ("energyEnglish", "ENERGY (7 Days)", "TODAY", "Stale values · Last updated: "),
+            ("energyGerman", "ENERGIE (7 Tage)", "HEUTE", "Veraltete Werte · Letzter Stand: ")):
+        state = states[key]
+        if not (state["title"] == title and state["today"] == today and state["sameBars"]
+                and state["warning"] and state["detail"] == detail_prefix + energy["detail"][-8:]
+                and state["lastSuccess"] == energy["lastSuccess"] and state["requests"] == energy["requests"]):
+            failures.append(f"chart outage language switch: expected {title} / {today} with the same cached bars,"
+                            f" timestamp and stale warning without polling, got {state}")
     if not (power["title"] == live["title"] and power["samePower"] and power["axis"] == ""):
         failures.append(f"chart outage toggle back: expected the original power trace, got {power}")
     for name, state in (("energy", energy), ("power", power)):
@@ -595,6 +620,7 @@ def check(source, build):
     print(f"PASS {source.name}: Grid/List toggle while stale keeps cached pack cards and stale banner, then recovers")
     print(f"PASS {source.name}: DE/EN switches translate cached badges and pack labels without a poll or losing expanded details")
     print(f"PASS {source.name}: 48h / 7D toggle while stale redraws cached series without changing the warning or timestamp, then recovers")
+    print(f"PASS {source.name}: DE/EN switches translate the cached 7D label without changing bars, timestamp or stale state")
     return True
 
 
