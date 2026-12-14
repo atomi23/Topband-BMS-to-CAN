@@ -114,7 +114,7 @@ def check_browser(browser, html, dashboard, responses, screenshot):
         page.close()
 
 
-def check_set_time_browser(browser, html, dashboard, diag_ok_body):
+def check_set_time_browser(browser, html, dashboard, diag_ok_body, blank_pack_screenshot):
     page = browser.new_page(viewport={"width": 1280, "height": 900})
     diag_by_id = {
         "0": diag_ok_body,
@@ -123,21 +123,34 @@ def check_set_time_browser(browser, html, dashboard, diag_ok_body):
     requests = []
     pending_time_routes = []
     pending_apply_routes = []
+    data_available = False
+    time_ok = json.dumps({"ok": True, "id": 0, "set": {
+        "year": 2026, "month": 12, "day": 12, "hour": 9, "minute": 30, "second": 0,
+    }})
 
     def route(request):
         url = urlsplit(request.request.url)
         if url.path == "/":
             request.fulfill(content_type="text/html", body=html)
         elif url.path == "/data":
-            request.fulfill(content_type="application/json", body=dashboard)
+            if data_available:
+                request.fulfill(content_type="application/json", body=dashboard)
+            else:
+                request.fulfill(status=503, body="Unavailable")
         elif url.path == "/svc/bms/time/set":
             pack_id = parse_qs(url.query).get("id", [""])[0]
             requests.append((url.path, pack_id))
-            pending_time_routes.append(request)
+            if data_available:
+                pending_time_routes.append(request)
+            else:
+                request.fulfill(content_type="application/json", body=time_ok)
         elif url.path == "/svc/autocfg/apply":
             pack_id = parse_qs(url.query).get("id", [""])[0]
             requests.append((url.path, pack_id))
-            pending_apply_routes.append(request)
+            if data_available:
+                pending_apply_routes.append(request)
+            else:
+                request.fulfill(content_type="application/json", body='{"ok":false}')
         elif url.path == "/svc/bms":
             pack_id = parse_qs(url.query).get("id", [""])[0]
             requests.append((url.path, pack_id))
@@ -157,14 +170,27 @@ def check_set_time_browser(browser, html, dashboard, diag_ok_body):
 
     try:
         page.route("**/*", route)
-        page.goto("http://topband.test/")
-        page.wait_for_function("document.getElementById('svc_bms').options.length >= 2")
-        page.locator("#l-svc").click()
+        with page.expect_response(lambda response: urlsplit(response.url).path == "/data" and response.status == 503):
+            page.goto("http://topband.test/")
+            page.locator("#l-svc").click()
+        select = page.locator("#svc_bms")
+        assert select.input_value() == "" and select.locator("option").count() == 0
+        buttons = [page.locator(f"#l-svc-{action}") for action in ("read", "settime", "apply")]
+        disabled = [button.is_disabled() for button in buttons]
+        if blank_pack_screenshot:
+            page.locator("#l-svc").locator("..").screenshot(path=blank_pack_screenshot)
+        # Call the handlers directly to test the guard independently of disabled buttons.
+        page.evaluate("""async () => {
+            await svcRead();
+            await svcSetTime();
+            await svcApplyAuto();
+        }""")
+        passed = all(disabled) and not requests
+        print(f"{'PASS' if passed else 'FAIL'} Chrome blank pack after /data 503: disabled={disabled}, requests={requests}")
 
-        passed = True
-        time_ok = json.dumps({"ok": True, "id": 0, "set": {
-            "year": 2026, "month": 12, "day": 12, "hour": 9, "minute": 30, "second": 0,
-        }})
+        data_available = True
+        page.wait_for_function("document.getElementById('svc_bms').options.length >= 2")
+        assert select.input_value() == "0" and all(button.is_enabled() for button in buttons)
         time_fail = json.dumps({"ok": False, "err": "No response"})
 
         # 1. Switch selector 0 -> 1 while Set Time on 0 is pending
@@ -270,9 +296,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("sketch", type=Path, nargs="*", default=sorted(root.glob("TopbandV2_08_*.ino")))
     parser.add_argument("--screenshot", type=Path, help="save the all-fail Chrome view (one sketch only)")
+    parser.add_argument("--blank-pack-screenshot", type=Path, help="save the blank pack Chrome view (one sketch only)")
     args = parser.parse_args()
     if args.screenshot and len(args.sketch) != 1:
         parser.error("--screenshot requires one sketch")
+    if args.blank_pack_screenshot and len(args.sketch) != 1:
+        parser.error("--blank-pack-screenshot requires one sketch")
 
     passed = True
     with tempfile.TemporaryDirectory(prefix="bms-diag-") as directory, sync_playwright() as playwright:
@@ -293,7 +322,8 @@ def main():
             html = dashboard_html(text)
             dashboard = firmware_data(text, build)
             passed &= check_browser(browser, html, dashboard, responses, args.screenshot)
-            passed &= check_set_time_browser(browser, html, dashboard, responses["all succeed"])
+            passed &= check_set_time_browser(browser, html, dashboard, responses["all succeed"],
+                                             args.blank_pack_screenshot)
         browser.close()
     return not passed
 
