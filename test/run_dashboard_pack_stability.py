@@ -193,6 +193,13 @@ def check_list_keyboard(source, build, browser):
         readings["bms"][1]["cells"][0] = 3.125
         stable_refresh(cells)
         expect(panel.locator("details[open] .c-box").first).to_have_text("3.125")
+        soc = header.get_by_text("81%", exact=True)
+        for current, color in [(0.6, "rgb(16, 185, 129)"), (-0.6, "rgb(245, 158, 11)"),
+                               (0, None), (0.1, None), (-0.1, None), (0.5, None), (-0.5, None)]:
+            readings["bms"][1]["current"] = current
+            stable_refresh(cells)
+            expected = color or header.evaluate("el => getComputedStyle(el).color")
+            expect(soc).to_have_css("color", expected)
         status = 503
         stable_refresh(cells)
         expect(page.locator("#dataWarning")).to_be_visible()
