@@ -10,7 +10,7 @@ On this page: [Dashboard](#dashboard) · [Web UI login (optional)](#web-ui-login
 
 Select **DE** or **EN** to switch between German and English. The dashboard tells the browser which language the page uses and also translates the active limit labels (**Charge** and **Discharge**). Switching languages does not change any readings. Reloading the page restores German.
 
-These screenshots are from an earlier V2.03 build. On current `main`, the percentage tile is labeled **STATE OF CHARGE** in English; **CAPACITY** still shows capacity in Ah. The browser tab (`Topband V2.09`) and dashboard heading (`Topband V2.09 Master`) are generated from `FW_VERSION`.
+These screenshots are from an earlier V2.03 build. On current `main`, the percentage tile is labeled **STATE OF CHARGE** in English; **CAPACITY** still shows capacity in Ah. The browser tab (`Topband V2.10`) and dashboard heading (`Topband V2.10 Master`) are generated from `FW_VERSION`.
 
 The dashboard attempts to fetch fresh data from `/data` every two seconds. It skips further polls while a request is in progress. If the full response has not arrived after five seconds, the browser aborts the request.
 
