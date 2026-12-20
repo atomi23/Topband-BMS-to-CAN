@@ -8,6 +8,8 @@ Auf dieser Seite: [Dashboard](#dashboard) · [Web-Login (optional)](#web-login-o
 
 ## Dashboard
 
+Mit **DE** oder **EN** wechselst du zwischen Deutsch und Englisch. Das Dashboard teilt dem Browser die gewählte Seitensprache mit und übersetzt auch die Beschriftungen der aktiven Grenzwerte (**Laden** und **Entladen**). Der Sprachwechsel ändert keine Messwerte. Nach dem Neuladen ist wieder Deutsch aktiv.
+
 Die Screenshots stammen aus einem älteren V2.03-Stand. Im aktuellen `main` heißt die Prozent-Kachel **LADESTAND**; **KAPAZITAET** zeigt weiterhin die Kapazität in Ah. Der Browser-Tab (`Topband V2.10`) und die Dashboard-Überschrift (`Topband V2.10 Master`) werden aus `FW_VERSION` gebildet.
 
 Das Dashboard versucht alle zwei Sekunden, neue Daten über `/data` abzurufen. Solange eine Anfrage läuft, werden weitere Abfragen übersprungen. Ist die Antwort nach fünf Sekunden noch nicht vollständig eingegangen, bricht der Browser die Anfrage ab.
