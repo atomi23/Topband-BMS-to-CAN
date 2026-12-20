@@ -3142,7 +3142,7 @@ function drawChart(d,ts){const c=ctx.canvas;c.width=c.clientWidth;c.height=220;c
              b.temps.forEach(t=>{ tg+=`<div class="c-box"><div class="c-lbl">${t.lbl}</div>${t.val.toFixed(1)}&deg;</div>`; });
              let diff = (b.max_cell - b.min_cell).toFixed(3); let pwr = Math.round(b.pack_v * b.current);
              if(listView) {
-                 headHTML = `<span style="font-weight:bold; opacity:0.7;">#${i}</span><span style="font-size:1.2rem; font-weight:bold; color:${bCol}">${b.soc}%</span><span class="stat-row"><span>${b.pack_v.toFixed(2)}V</span> <span>${b.current.toFixed(1)}A</span> <span>${pwr}W</span><span style="opacity:0.7">SOH:${b.soh}%</span> <span style="opacity:0.7">T:${b.avg_temp.toFixed(1)}&deg;</span><span style="opacity:0.7">D:${diff}</span></span><span><span class="pill ${pc}">${stTxt}</span></span>`;
+                 headHTML = `<span style="font-weight:bold; opacity:0.7;">#${i}</span><span style="font-size:1.2rem; font-weight:bold; color:${bKey==='IDLE'?'inherit':bCol}">${b.soc}%</span><span class="stat-row"><span>${b.pack_v.toFixed(2)}V</span> <span>${b.current.toFixed(1)}A</span> <span>${pwr}W</span><span style="opacity:0.7">SOH:${b.soh}%</span> <span style="opacity:0.7">T:${b.avg_temp.toFixed(1)}&deg;</span><span style="opacity:0.7">D:${diff}</span></span><span><span class="pill ${pc}">${stTxt}</span></span>`;
              } else {
                  headHTML = `<div style="font-weight:bold; display:flex; justify-content:space-between;"><span>${T('bms')} #${i}</span> <span class="pill ${pc}">${stTxt}</span></div><div style="margin-top:5px; font-size:0.9rem;">${b.soc}% | ${b.pack_v.toFixed(2)}V | ${b.current.toFixed(1)}A | ${pwr}W</div>`;
              }
