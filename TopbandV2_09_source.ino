@@ -2494,7 +2494,7 @@ function checkWebPassword(){
 }
 webPw.addEventListener('input', checkWebPassword);
 webPwClear.addEventListener('change', checkWebPassword);
-function updateText(){updateSettingsSave();checkWebPassword();const b=document.getElementById('btnLang');if(b)b.innerText=lang.toUpperCase();const t=TR[lang];for(const k in t){const e=document.getElementById(k);if(e)e.innerHTML=t[k];}const ct=document.getElementById('chartTitle');if(ct)ct.innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderCanAlert();const sf=document.getElementById('safeErr');if(sf)sf.innerText=T('safe_cutoff');const wb=document.getElementById('btn-wipe');if(wb)wb.innerText=T('wipe_sd');renderSvcStatus();}
+function updateText(){document.documentElement.lang=lang;updateSettingsSave();checkWebPassword();const b=document.getElementById('btnLang');if(b)b.innerText=lang.toUpperCase();const t=TR[lang];for(const k in t){const e=document.getElementById(k);if(e)e.innerHTML=t[k];}const ct=document.getElementById('chartTitle');if(ct)ct.innerText=(chartMode==='power')?T('chart_power'):T('chart_energy');renderCanAlert();const sf=document.getElementById('safeErr');if(sf)sf.innerText=T('safe_cutoff');const wb=document.getElementById('btn-wipe');if(wb)wb.innerText=T('wipe_sd');renderSvcStatus();}
 function toggleLang(){
   lang=(lang==='de'?'en':'de');
   updateText();
