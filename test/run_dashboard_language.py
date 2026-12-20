@@ -13,6 +13,11 @@ def check_language(page, lang, label):
     expect(settings).to_have_text(label)
     expect(page.locator("html")).to_have_attribute("lang", lang)
     expect(page.locator(f"#l-set:lang({lang})")).to_be_visible()
+    limits = ("AKTIVE GRENZWERTE (Info):", "Laden:", "Entladen:") if lang == "de" else (
+        "ACTIVE LIMITS (Info):", "Charge:", "Discharge:"
+    )
+    for key, text in zip(("l-limits", "l-charge-limit", "l-discharge-limit"), limits):
+        expect(page.locator(f"#{key}")).to_have_text(text)
 
 
 def check(browser, source, build):
@@ -24,6 +29,7 @@ def check(browser, source, build):
         page.route("http://topband.test/", lambda r: r.fulfill(content_type="text/html", body=html))
         page.route("http://topband.test/data", lambda r: r.fulfill(content_type="application/json", body=data))
         page.goto("http://topband.test/")
+        page.locator("#l-set").click()
         check_language(page, "de", "Einstellungen & Tools")
         toggle = page.locator("#btnLang")
         toggle.click()
